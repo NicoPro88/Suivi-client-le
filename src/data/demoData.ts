@@ -5,7 +5,14 @@ import { addDays, atHour } from '../lib/dates'
 /** Quelques clients fictifs pour découvrir l'appli en mode démo. */
 export function demoData(now = Date.now()): AppData {
   const t = (days: number, h: number, m = 0) => atHour(addDays(now, days), h, m)
-  const settings = { ...defaultSettings(), calendarEnabled: true, calendarId: 'demo-calendar', signature: 'Nicolas' }
+  const settings = {
+    ...defaultSettings(),
+    calendarEnabled: true,
+    calendarId: 'demo-calendar',
+    signature: 'Nicolas',
+    company: { name: 'Optic Macadré', address: '1 rue de la Démo 88000 Épinal', phone: '06 00 00 00 00', email: '', siret: '' },
+    pickupTerms: "Diagnostic offert si la réparation est acceptée. Appareil à récupérer dans les 3 mois suivant l'avis de fin de réparation.",
+  }
   const client = (id: string, firstName: string, lastName: string, phone: string, label: string, postcode: string, city: string, notes = ''): Client => ({
     id,
     firstName,
@@ -37,13 +44,21 @@ export function demoData(now = Date.now()): AppData {
     {
       id: 'i3', ref: `${new Date(now).getFullYear()}-0003`, clientId: 'c3', type: "Réparation d'appareil", title: 'Lave-linge ne vidange plus',
       status: 'attente-pieces', appointment: { start: t(3, 9, 30), durationMin: 90 }, calendarEventId: 'demo-3', calendarSync: 'ok',
+      firstVisitAt: t(-16, 10), receivedAt: t(-15, 9),
+      device: { type: 'Lave-linge', brand: 'Bosch', model: 'WAW28560FF/07', serial: 'FD 9802 401234' },
       log: [log(t(-3, 15), 'Pompe de vidange HS. Pièce commandée.')],
-      reminders: [{ id: 'r2', at: t(0, 17), reason: 'Récupérer la pièce', done: false, calendarEventId: 'demo-r2' }], createdAt: t(-4, 8), updatedAt: t(-3, 15),
+      reminders: [{ id: 'r2', at: t(0, 17), reason: 'Récupérer la pièce', done: false, calendarEventId: 'demo-r2' }], createdAt: t(-17, 8), updatedAt: t(-3, 15),
     },
     {
       id: 'i4', ref: `${new Date(now).getFullYear()}-0004`, clientId: 'c4', type: 'Prises et éclairage', title: 'Ajout de 4 prises au salon',
       status: 'termine', appointment: { start: t(-10, 8), durationMin: 240 }, calendarEventId: 'demo-4', calendarSync: 'ok',
       log: [log(t(-10, 12), 'Travaux terminés, client satisfait.')], reminders: [], createdAt: t(-15, 9), updatedAt: t(-10, 12),
+    },
+    {
+      id: 'i5', ref: `${new Date(now).getFullYear()}-0005`, clientId: 'c1', type: 'Électroménager', title: 'Four qui ne chauffe plus',
+      description: 'Résistance de voûte à vérifier.', status: 'en-cours', appointment: null, receivedAt: t(-35, 11),
+      device: { type: 'Four', brand: 'Electrolux', model: 'EOF5C50BX', serial: '94 9496 312 00' },
+      log: [log(t(-35, 11), 'Déposé à l’atelier par la cliente.')], reminders: [], createdAt: t(-36, 9), updatedAt: t(-20, 9),
     },
   ]
   return { clients, interventions, settings }

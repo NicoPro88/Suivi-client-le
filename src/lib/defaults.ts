@@ -1,4 +1,4 @@
-import type { Settings, Status } from './types'
+import type { CompanyInfo, Settings, Status, TrackingSettings } from './types'
 
 export const DEFAULT_STATUSES: Status[] = [
   { id: 'nouveau', label: 'Nouveau', color: 'slate', open: true },
@@ -51,6 +51,52 @@ export const DURATION_OPTIONS: { label: string; minutes: number }[] = [
   { label: 'Journée', minutes: 480 },
 ]
 
+/** Suggestions pour le type d'appareil. */
+export const DEVICE_TYPES = [
+  'Lave-linge',
+  'Lave-vaisselle',
+  'Sèche-linge',
+  'Réfrigérateur',
+  'Congélateur',
+  'Four',
+  'Plaque de cuisson',
+  'Cuisinière',
+  'Micro-ondes',
+  'Hotte',
+  'Chauffe-eau',
+  'Radiateur',
+  'Aspirateur',
+  'Cafetière / expresso',
+  'Robot de cuisine',
+  'Outil électroportatif',
+  'Téléviseur',
+]
+
+export const ACCESSORY_PRESETS = ["Cordon d'alimentation", 'Télécommande', 'Chargeur', 'Batterie', 'Tuyaux', 'Notice', 'Aucun accessoire']
+
+export const CONDITION_PRESETS = ['Bon état général', 'Rayures', 'Traces de chocs', 'Pièce manquante', 'Ne démarre pas']
+
+export const PHOTO_CAPTIONS = ['Plaque signalétique', "État à l'enlèvement", 'État à la réception', 'Pièce à remplacer', 'Avant', 'Après']
+
+/** Mention signée par le client sur la fiche d'enlèvement. */
+export const PICKUP_MENTION = "Je confirme l'enlèvement de l'appareil indiqué sur cette fiche."
+
+export function defaultCompany(): CompanyInfo {
+  return { name: '', address: '', phone: '', email: '', siret: '' }
+}
+
+export function defaultTracking(): TrackingSettings {
+  return {
+    start: 'first-contact',
+    // « Facturé » arrête le suivi ; « Payé » et « Annulé » aussi, sinon ces dossiers monteraient en urgence.
+    stopStatuses: ['facture', 'paye', 'annule'],
+    reminder: { value: 1, unit: 'weeks', notify: true },
+    urgent: { value: 2, unit: 'weeks', notify: true },
+    critical: { value: 1, unit: 'months', notify: true },
+    notifyHour: 9,
+  }
+}
+
 export function defaultSettings(): Settings {
   return {
     statuses: DEFAULT_STATUSES.map((s) => ({ ...s })),
@@ -61,6 +107,9 @@ export function defaultSettings(): Settings {
     defaultDurationMin: 60,
     smsTemplate: DEFAULT_SMS_TEMPLATE,
     signature: '',
+    company: defaultCompany(),
+    pickupTerms: '',
+    tracking: defaultTracking(),
   }
 }
 
@@ -73,5 +122,14 @@ export function withDefaults(partial: Partial<Settings> | undefined | null): Set
     ...partial,
     statuses: partial.statuses?.length ? partial.statuses : base.statuses,
     types: partial.types?.length ? partial.types : base.types,
+    company: { ...base.company, ...partial.company },
+    pickupTerms: partial.pickupTerms ?? base.pickupTerms,
+    tracking: {
+      ...base.tracking,
+      ...partial.tracking,
+      reminder: { ...base.tracking.reminder, ...partial.tracking?.reminder },
+      urgent: { ...base.tracking.urgent, ...partial.tracking?.urgent },
+      critical: { ...base.tracking.critical, ...partial.tracking?.critical },
+    },
   }
 }

@@ -6,7 +6,8 @@ import { calendar } from '../lib/calendar'
 import { clientsCsv, download, interventionsCsv } from '../lib/csv'
 import { DURATION_OPTIONS } from '../lib/defaults'
 import { uid } from '../lib/text'
-import type { Settings, Status } from '../lib/types'
+import type { Settings, Status, Threshold, TrackingSettings, UrgencyKey } from '../lib/types'
+import { THRESHOLD_NAMES, URGENCY_KEYS, validateThresholds } from '../lib/tracking'
 import { Icon } from '../components/Icon'
 import { STATUS_COLORS, StatusBadge } from '../components/StatusBadge'
 import { Button, Card, Field, Input, PageTitle, Section, Select, Textarea } from '../components/ui'
@@ -109,6 +110,110 @@ function StatusEditor({ statuses, used, onChange }: { statuses: Status[]; used: 
   )
 }
 
+const UNITS: { value: Threshold['unit']; label: string }[] = [
+  { value: 'days', label: 'jour(s)' },
+  { value: 'weeks', label: 'semaine(s)' },
+  { value: 'months', label: 'mois' },
+]
+
+const THRESHOLD_HINTS: Record<UrgencyKey, string> = {
+  reminder: 'Notification sur le téléphone pour relancer le dossier.',
+  urgent: 'Le dossier passe en « Urgence ».',
+  critical: 'Le dossier passe en « Urgence absolue ». Un mois se compte de date à date.',
+}
+
+function TrackingEditor({ value, statuses, onChange, calendarEnabled }: { value: TrackingSettings; statuses: Status[]; onChange: (t: TrackingSettings) => void; calendarEnabled: boolean }) {
+  const setThreshold = (k: UrgencyKey, patch: Partial<Threshold>) => onChange({ ...value, [k]: { ...value[k], ...patch } })
+  const toggleStop = (id: string, on: boolean) =>
+    onChange({ ...value, stopStatuses: on ? [...value.stopStatuses, id] : value.stopStatuses.filter((s) => s !== id) })
+  const error = validateThresholds(value)
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="mb-2 text-sm font-semibold">Départ du compteur</p>
+        <div className="space-y-2">
+          {(
+            [
+              ['first-contact', 'Premier RDV chez le client, enlèvement ou réception à l’atelier (conseillé)'],
+              ['creation', 'Dès la création de l’intervention'],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v} className="flex items-start gap-3">
+              <input type="radio" name="tracking-start" checked={value.start === v} onChange={() => onChange({ ...value, start: v })} className="mt-0.5 size-5 shrink-0 accent-brand-600" />
+              <span className="text-sm">{label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-1 text-sm font-semibold">Seuils</p>
+        <div className="space-y-3">
+          {URGENCY_KEYS.map((k) => (
+            <div key={k} className="rounded-xl p-3 ring-1 ring-zinc-200 dark:ring-zinc-700">
+              <p className="mb-2 font-semibold">{THRESHOLD_NAMES[k]}</p>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-zinc-500">après</span>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={365}
+                  value={Number.isNaN(value[k].value) ? '' : value[k].value}
+                  onChange={(e) => setThreshold(k, { value: e.target.value === '' ? NaN : Math.round(Number(e.target.value)) })}
+                  className="!w-20 shrink-0"
+                  aria-label={`${THRESHOLD_NAMES[k]} : délai`}
+                />
+                <Select value={value[k].unit} onChange={(e) => setThreshold(k, { unit: e.target.value as Threshold['unit'] })} className="min-w-0 flex-1" aria-label={`${THRESHOLD_NAMES[k]} : unité`}>
+                  {UNITS.map((u) => (
+                    <option key={u.value} value={u.value}>
+                      {u.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <p className="mt-1.5 text-xs text-zinc-500">{THRESHOLD_HINTS[k]}</p>
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={value[k].notify} onChange={(e) => setThreshold(k, { notify: e.target.checked })} className="size-4 accent-brand-600" />
+                Notification sur le téléphone
+              </label>
+            </div>
+          ))}
+        </div>
+        {error && <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-400">{error}</p>}
+        <p className="mt-2 text-xs text-zinc-500">
+          {calendarEnabled
+            ? `Les notifications arrivent par ton agenda Google « Interventions », à ${value.notifyHour} h le jour du seuil, même appli fermée. Touche la notification puis le lien pour ouvrir le dossier.`
+            : 'Connecte Google Agenda (plus haut) pour recevoir les notifications sur le téléphone, même appli fermée.'}
+        </p>
+        <Field label="Heure des notifications">
+          <Select value={value.notifyHour} onChange={(e) => onChange({ ...value, notifyHour: Number(e.target.value) })}>
+            {[7, 8, 9, 10, 12, 14, 17, 18].map((h) => (
+              <option key={h} value={h}>
+                {h} h
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+
+      <div>
+        <p className="mb-1 text-sm font-semibold">Arrêt du compteur</p>
+        <p className="mb-2 text-xs text-zinc-500">Quand le dossier passe à l'un de ces statuts, le suivi s'arrête et les rappels à venir sont annulés.</p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {statuses.map((s) => (
+            <label key={s.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={value.stopStatuses.includes(s.id)} onChange={(e) => toggleStop(s.id, e.target.checked)} className="size-4 accent-brand-600" />
+              <StatusBadge status={s} />
+            </label>
+          ))}
+        </div>
+        {value.stopStatuses.length === 0 && <p className="mt-2 text-sm font-semibold text-amber-700">Aucun statut coché : le suivi ne s'arrêtera jamais.</p>}
+      </div>
+    </div>
+  )
+}
+
 export function SettingsPage({ onLogout }: { onLogout?: () => void }) {
   const store = useStore()
   const { data } = store
@@ -119,6 +224,7 @@ export function SettingsPage({ onLogout }: { onLogout?: () => void }) {
     setDraft(data.settings)
   }, [data.settings])
   const dirty = JSON.stringify(draft) !== JSON.stringify(data.settings)
+  const trackingError = validateThresholds(draft.tracking)
   const used = new Set(data.interventions.map((i) => i.status))
 
   const save = () => {
@@ -204,6 +310,43 @@ export function SettingsPage({ onLogout }: { onLogout?: () => void }) {
         </Card>
       </Section>
 
+      <Section title="Suivi des délais">
+        <Card>
+          <TrackingEditor value={draft.tracking} statuses={draft.statuses} calendarEnabled={data.settings.calendarEnabled} onChange={(tracking) => setDraft({ ...draft, tracking })} />
+        </Card>
+      </Section>
+
+      <Section title="Mon entreprise (en-tête des fiches)">
+        <Card className="space-y-3">
+          <Field label="Nom">
+            <Input value={draft.company.name} onChange={(e) => setDraft({ ...draft, company: { ...draft.company, name: e.target.value } })} placeholder="Optic Macadré" />
+          </Field>
+          <Field label="Adresse">
+            <Input value={draft.company.address} onChange={(e) => setDraft({ ...draft, company: { ...draft.company, address: e.target.value } })} />
+          </Field>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Téléphone">
+              <Input type="tel" value={draft.company.phone} onChange={(e) => setDraft({ ...draft, company: { ...draft.company, phone: e.target.value } })} />
+            </Field>
+            <Field label="E-mail">
+              <Input type="email" value={draft.company.email} onChange={(e) => setDraft({ ...draft, company: { ...draft.company, email: e.target.value } })} />
+            </Field>
+          </div>
+          <Field label="SIRET">
+            <Input inputMode="numeric" value={draft.company.siret} onChange={(e) => setDraft({ ...draft, company: { ...draft.company, siret: e.target.value } })} />
+          </Field>
+          <p className="text-xs text-zinc-500">Ton logo est ajouté automatiquement en haut des fiches.</p>
+        </Card>
+      </Section>
+
+      <Section title="Fiche d'enlèvement">
+        <Card>
+          <Field label="Texte en bas de la fiche (facultatif)" hint="Conditions, frais de diagnostic, délai pour récupérer l'appareil… Il est recopié sur chaque fiche signée.">
+            <Textarea value={draft.pickupTerms} onChange={(e) => setDraft({ ...draft, pickupTerms: e.target.value })} rows={4} />
+          </Field>
+        </Card>
+      </Section>
+
       <Section title="Types d'intervention">
         <Card>
           <ListEditor items={draft.types} onChange={(types) => setDraft({ ...draft, types })} placeholder="Nouveau type" />
@@ -218,8 +361,8 @@ export function SettingsPage({ onLogout }: { onLogout?: () => void }) {
 
       {dirty && (
         <div className="sticky bottom-24 z-30 mt-4 md:bottom-4">
-          <Button variant="primary" size="lg" icon="check" className="w-full shadow-lg" onClick={save}>
-            Enregistrer les réglages
+          <Button variant="primary" size="lg" icon="check" className="w-full shadow-lg" onClick={save} disabled={Boolean(trackingError)}>
+            {trackingError ? 'Seuils à corriger' : 'Enregistrer les réglages'}
           </Button>
         </div>
       )}

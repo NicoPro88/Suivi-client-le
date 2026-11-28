@@ -1,15 +1,18 @@
-import type { AppData, Client, Intervention } from '../lib/types'
+import type { AppData, Client, Intervention, PhotoMeta } from '../lib/types'
+import { demoAllPhotos, demoClearPhotos, demoDeletePhoto, demoPutPhoto } from './demoPhotos'
 import { withDefaults } from '../lib/defaults'
 import { uid } from '../lib/text'
 import type { Backend } from './backend'
 import { demoData } from './demoData'
 
-const KEY = 'fil-rouge-demo-v1'
+const KEY = 'fil-rouge-demo-v2'
 
 /** Mode démo : tout est gardé dans le navigateur de cet appareil. */
 export function localBackend(): Backend {
   let data: AppData = load()
   const listeners = new Set<(d: Partial<AppData>) => void>()
+  const photoListeners = new Set<() => void>()
+  const photosChanged = () => photoListeners.forEach((l) => l())
 
   function load(): AppData {
     try {
@@ -49,10 +52,43 @@ export function localBackend(): Backend {
     deleteIntervention: (id) => commit({ ...data, interventions: data.interventions.filter((i) => i.id !== id) }),
     saveSettings: (s) => commit({ ...data, settings: s }),
     newId: uid,
+
+    watchPhotos(interventionId, onData) {
+      const refresh = () =>
+        void demoAllPhotos().then((all) =>
+          onData(all.map((x) => x.meta).filter((m) => m.interventionId === interventionId).sort((a, b) => a.createdAt - b.createdAt)),
+        )
+      photoListeners.add(refresh)
+      refresh()
+      return () => photoListeners.delete(refresh)
+    },
+    async loadPhoto(id) {
+      return (await demoAllPhotos()).find((x) => x.meta.id === id)?.full ?? null
+    },
+    async addPhoto(meta: PhotoMeta, full: Blob) {
+      await demoPutPhoto({ meta, full })
+      photosChanged()
+    },
+    updatePhoto(id, patch) {
+      void demoAllPhotos().then(async (all) => {
+        const item = all.find((x) => x.meta.id === id)
+        if (!item) return
+        await demoPutPhoto({ ...item, meta: { ...item.meta, ...patch } })
+        photosChanged()
+      })
+    },
+    deletePhoto(id) {
+      void demoDeletePhoto(id).then(photosChanged)
+    },
+    async deletePhotosOf(interventionId) {
+      for (const x of await demoAllPhotos()) if (x.meta.interventionId === interventionId) await demoDeletePhoto(x.meta.id)
+      photosChanged()
+    },
   }
 }
 
 export function resetDemo() {
+  void demoClearPhotos()
   try {
     window.localStorage.removeItem(KEY)
   } catch {

@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         navigateFallback: 'index.html',
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Modules facultatifs de la bibliothèque PDF, jamais utilisés par l'appli : pas besoin de les garder hors ligne.
+        globIgnores: ['**/html2canvas-*.js', '**/purify.es-*.js', '**/index.es-*.js'],
       },
     }),
   ],
@@ -41,6 +43,8 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 700,
     // La démo tient dans une seule page : les images y sont intégrées.
     assetsInlineLimit: mode === 'demo' ? 1_000_000 : 4096,
+    // La démo tient en un seul fichier JavaScript (les fiches PDF comprises).
+    rolldownOptions: mode === 'demo' ? { output: { inlineDynamicImports: true } } : undefined,
   },
   test: {
     environment: 'node',

@@ -12,6 +12,7 @@ import { InterventionFormPage } from './pages/InterventionFormPage'
 import { InterventionPage } from './pages/InterventionPage'
 import { InterventionsPage } from './pages/InterventionsPage'
 import { LoginPage } from './pages/LoginPage'
+import { PickupPage } from './pages/PickupPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TodayPage } from './pages/TodayPage'
 import logoMark from './assets/logo-mark.png'
@@ -29,6 +30,7 @@ function AppRoutes({ onLogout }: { onLogout?: () => void }) {
         <Route path="/interventions/nouvelle" element={<InterventionFormPage />} />
         <Route path="/interventions/:id" element={<InterventionPage />} />
         <Route path="/interventions/:id/modifier" element={<InterventionFormPage />} />
+        <Route path="/interventions/:id/enlevement" element={<PickupPage />} />
         <Route path="/reglages" element={<SettingsPage onLogout={onLogout} />} />
         <Route path="*" element={<TodayPage />} />
       </Routes>

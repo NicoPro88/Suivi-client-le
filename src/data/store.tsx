@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { AppData, Client, Intervention, LogEntry, Reminder, Settings } from '../lib/types'
+import type { AppData, Client, Device, Intervention, LogEntry, Pickup, PhotoMeta, Reminder, Settings, UrgencyKey } from '../lib/types'
 import { CANCELLED_STATUS, defaultSettings } from '../lib/defaults'
 import { nextRef } from '../lib/refs'
 import { uid } from '../lib/text'
 import { calendar, CalendarError } from '../lib/calendar'
-import { buildAppointmentEvent, buildReminderEvent } from '../lib/calendarEvents'
+import { buildAppointmentEvent, buildDeadlineEvent, buildReminderEvent } from '../lib/calendarEvents'
+import { deadlineEventsNeedSync, levelLogText, trackingInfo, URGENCY_KEYS, URGENCY_RANK, wantedDeadlineEvents } from '../lib/tracking'
+import { preparePhoto } from '../lib/photos'
 import type { Backend } from './backend'
 
 export interface Toast {
@@ -20,7 +22,7 @@ export interface UserInfo {
 }
 
 export type ClientInput = Omit<Client, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
-export type InterventionInput = Omit<Intervention, 'id' | 'ref' | 'createdAt' | 'updatedAt' | 'log' | 'reminders'> & {
+export type InterventionInput = Omit<Intervention, 'id' | 'ref' | 'createdAt' | 'updatedAt' | 'log' | 'reminders' | 'firstVisitAt'> & {
   id?: string
   log?: LogEntry[]
   reminders?: Reminder[]
@@ -34,6 +36,8 @@ interface Store {
   toasts: Toast[]
   syncing: boolean
   pendingSync: number
+  /** Heure courante, rafraîchie toutes les 5 minutes (niveaux d'urgence). */
+  now: number
   notify(text: string, kind?: Toast['kind']): void
   dismissToast(id: string): void
   saveClient(input: ClientInput): string
@@ -46,6 +50,14 @@ interface Store {
   addReminder(id: string, at: number, reason: string): void
   setReminderDone(id: string, reminderId: string, done: boolean): void
   deleteReminder(id: string, reminderId: string): Promise<void>
+  markReceived(id: string, at?: number): void
+  savePickup(id: string, pickup: Pickup): void
+  watchPhotos(interventionId: string, onData: (photos: PhotoMeta[]) => void): () => void
+  /** Prépare et enregistre les photos ; renvoie les identifiants créés. */
+  addPhotos(interventionId: string, files: File[]): Promise<string[]>
+  setPhotoCaption(id: string, caption: string): void
+  deletePhoto(id: string): void
+  loadPhoto(id: string): Promise<Blob | null>
   saveSettings(s: Settings): void
   connectCalendar(): Promise<void>
   disconnectCalendar(): void
@@ -63,11 +75,19 @@ export function useStore(): Store {
 const EMPTY: AppData = { clients: [], interventions: [], settings: defaultSettings() }
 
 /** Une intervention a-t-elle des choses à envoyer vers Google Agenda ? */
-export function needsSync(i: Intervention, now = Date.now()): boolean {
+export function needsSync(i: Intervention, settings?: Pick<Settings, 'tracking'>, now = Date.now()): boolean {
   if (i.calendarSync === 'pending' || i.calendarSync === 'error') return true
   const wantsRdv = Boolean(i.appointment) && i.status !== CANCELLED_STATUS
   if (wantsRdv && !i.calendarEventId && i.appointment!.start > now - 86_400_000) return true
-  return (i.reminders ?? []).some((r) => !r.done && !r.calendarEventId && r.at > now - 86_400_000)
+  if ((i.reminders ?? []).some((r) => !r.done && !r.calendarEventId && r.at > now - 86_400_000)) return true
+  return settings ? deadlineEventsNeedSync(i, settings, now) : false
+}
+
+/** Premier RDV chez le client : figé dès que son heure est passée. */
+export function nextFirstVisit(existing: Intervention | undefined, appointmentStart: number | null | undefined, now = Date.now()): number | null {
+  const previous = existing ? (existing.firstVisitAt ?? existing.appointment?.start ?? null) : null
+  if (previous != null && previous <= now) return previous
+  return appointmentStart ?? null
 }
 
 function appBase(): string {
@@ -80,6 +100,7 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
   const [toasts, setToasts] = useState<Toast[]>([])
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
   const [syncing, setSyncing] = useState(false)
+  const [clock, setClock] = useState(() => Date.now())
   const dataRef = useRef<AppData>(EMPTY)
   const inFlight = useRef(new Set<string>())
 
@@ -108,6 +129,19 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
       (e) => notify(`Erreur de chargement : ${e.message}`, 'error'),
     )
   }, [backend, apply, notify])
+
+  // Les niveaux d'urgence changent avec le temps : on rafraîchit l'heure régulièrement
+  // et quand l'appli revient au premier plan.
+  useEffect(() => {
+    const tick = () => setClock(Date.now())
+    const timer = setInterval(tick, 5 * 60_000)
+    const onVisible = () => document.visibilityState === 'visible' && tick()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   useEffect(() => {
     const on = () => setOnline(true)
@@ -182,12 +216,28 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
             reminderIds[r.id] = null
           }
         }
+        // Notifications des seuils de délai : créées, déplacées ou retirées selon le dossier.
+        const wanted = wantedDeadlineEvents(start, settings, now)
+        const stored = start.deadlineEvents ?? {}
+        const deadlines: NonNullable<Intervention['deadlineEvents']> = {}
+        for (const w of wanted) {
+          const prev = stored[w.key]
+          deadlines[w.key] =
+            prev?.id && prev.at === w.at
+              ? prev
+              : { id: await calendar.upsertEvent(calId, prev?.id ?? null, buildDeadlineEvent(w.key, w.at, start, client, settings, base)), at: w.at }
+        }
+        for (const k of URGENCY_KEYS) {
+          const prev = stored[k]
+          if (prev?.id && !deadlines[k] && prev.at > now) await calendar.deleteEvent(calId, prev.id)
+        }
         const latest = findIntervention(id)
         if (latest) {
           putIntervention({
             ...latest,
             calendarEventId: eventId,
             calendarSync: 'ok',
+            deadlineEvents: deadlines,
             reminders: latest.reminders.map((r) => (r.id in reminderIds ? { ...r, calendarEventId: reminderIds[r.id] } : r)),
           })
         }
@@ -211,12 +261,12 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
   )
 
   const syncAll = useCallback(async () => {
-    const todo = dataRef.current.interventions.filter((i) => needsSync(i))
+    const todo = dataRef.current.interventions.filter((i) => needsSync(i, dataRef.current.settings))
     if (!todo.length) return
     setSyncing(true)
     try {
       for (const i of todo) await syncIntervention(i.id, { quiet: true })
-      const left = dataRef.current.interventions.filter((i) => needsSync(i)).length
+      const left = dataRef.current.interventions.filter((i) => needsSync(i, dataRef.current.settings)).length
       notify(left ? `${left} intervention(s) restent à synchroniser.` : 'Agenda à jour.', left ? 'error' : 'info')
     } finally {
       setSyncing(false)
@@ -226,10 +276,29 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
   // Au retour du réseau, on renvoie ce qui attend, si l'autorisation Google est encore valable.
   useEffect(() => {
     if (online && calendar.hasValidToken() && data.settings.calendarEnabled) {
-      const todo = dataRef.current.interventions.filter((i) => needsSync(i))
+      const todo = dataRef.current.interventions.filter((i) => needsSync(i, dataRef.current.settings))
       todo.forEach((i) => void syncIntervention(i.id, { quiet: true }))
     }
-  }, [online, data.settings.calendarEnabled, syncIntervention])
+  }, [online, data.settings.calendarEnabled, data.settings.tracking, syncIntervention])
+
+  const ready = loaded.clients && loaded.interventions && loaded.settings
+
+  // Passage en urgence noté une fois dans le journal du dossier.
+  useEffect(() => {
+    if (!ready) return
+    const settings = dataRef.current.settings
+    for (const i of dataRef.current.interventions) {
+      const info = trackingInfo(i, settings, clock)
+      const logged = i.urgencyLogged ?? 'none'
+      if (info.level === logged) continue
+      if (URGENCY_RANK[info.level] > URGENCY_RANK[logged] && URGENCY_RANK[info.level] >= URGENCY_RANK.urgent) {
+        const entry: LogEntry = { id: uid(), at: Date.now(), text: levelLogText(info.level as UrgencyKey, info), kind: 'system' }
+        putIntervention({ ...i, urgencyLogged: info.level, log: [...i.log, entry] })
+      } else if (URGENCY_RANK[info.level] < URGENCY_RANK[logged]) {
+        putIntervention({ ...i, urgencyLogged: info.level })
+      }
+    }
+  }, [ready, clock, data.interventions, data.settings, putIntervention])
 
   const markPending = (i: Intervention): Intervention =>
     dataRef.current.settings.calendarEnabled ? { ...i, calendarSync: 'pending' } : i
@@ -241,13 +310,14 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
     const logEntry = (text: string, kind: LogEntry['kind'] = 'note'): LogEntry => ({ id: uid(), at: now(), text, kind })
 
     Object.assign(api, {
-      ready: loaded.clients && loaded.interventions && loaded.settings,
+      ready,
       data,
       user,
       online,
       toasts,
       syncing,
-      pendingSync: data.settings.calendarEnabled ? data.interventions.filter((i) => needsSync(i)).length : 0,
+      now: clock,
+      pendingSync: data.settings.calendarEnabled ? data.interventions.filter((i) => needsSync(i, data.settings, clock)).length : 0,
       notify,
       dismissToast,
 
@@ -287,6 +357,7 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
           ...input,
           id,
           ref,
+          firstVisitAt: nextFirstVisit(existing, input.appointment?.start),
           createdAt: existing?.createdAt ?? now(),
           updatedAt: now(),
         } as Intervention)
@@ -301,7 +372,8 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
         if (!i) return
         const s = dataRef.current.settings
         if (s.calendarEnabled && s.calendarId && calendar.available) {
-          const ids = [i.calendarEventId, ...i.reminders.filter((r) => r.at > now()).map((r) => r.calendarEventId)].filter(Boolean) as string[]
+          const deadlineIds = Object.values(i.deadlineEvents ?? {}).filter((e) => e && e.at > now()).map((e) => e!.id)
+          const ids = [i.calendarEventId, ...i.reminders.filter((r) => r.at > now()).map((r) => r.calendarEventId), ...deadlineIds].filter(Boolean) as string[]
           try {
             for (const ev of ids) await calendar.deleteEvent(s.calendarId, ev)
           } catch {
@@ -310,14 +382,16 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
         }
         apply({ interventions: dataRef.current.interventions.filter((x) => x.id !== id) })
         backend.deleteIntervention(id)
+        await backend.deletePhotosOf(id).catch(() => notify("Les photos de l'intervention n'ont pas pu être supprimées.", 'error'))
       },
 
       setStatus(id, statusId) {
         const i = findIntervention(id)
         if (!i || i.status === statusId) return
         const label = dataRef.current.settings.statuses.find((s) => s.id === statusId)?.label ?? statusId
-        const touchesAgenda = statusId === CANCELLED_STATUS || i.status === CANCELLED_STATUS
         const next: Intervention = { ...i, status: statusId, updatedAt: now(), log: [...i.log, logEntry(`Statut : ${label}`, 'status')] }
+        const touchesAgenda =
+          statusId === CANCELLED_STATUS || i.status === CANCELLED_STATUS || deadlineEventsNeedSync(next, dataRef.current.settings)
         putIntervention(touchesAgenda ? markPending(next) : next)
         if (touchesAgenda) void syncIntervention(id)
       },
@@ -371,8 +445,73 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
         putIntervention({ ...latest, reminders: latest.reminders.filter((x) => x.id !== reminderId) })
       },
 
+      markReceived(id, at = now()) {
+        const i = findIntervention(id)
+        if (!i) return
+        const next: Intervention = { ...i, receivedAt: at, updatedAt: now(), log: [...i.log, logEntry("Appareil reçu à l'atelier", 'system')] }
+        const needs = dataRef.current.settings.calendarEnabled && deadlineEventsNeedSync(next, dataRef.current.settings)
+        putIntervention(needs ? markPending(next) : next)
+        if (needs) void syncIntervention(id)
+      },
+
+      savePickup(id, pickup) {
+        const i = findIntervention(id)
+        if (!i) return
+        const device: Device = { ...i.device, ...pickup.device }
+        const next: Intervention = {
+          ...i,
+          pickup,
+          device,
+          updatedAt: now(),
+          log: [...i.log, logEntry(`Fiche d'enlèvement signée par ${pickup.signerName}`, 'system')],
+        }
+        const needs = dataRef.current.settings.calendarEnabled && deadlineEventsNeedSync(next, dataRef.current.settings)
+        putIntervention(needs ? markPending(next) : next)
+        if (needs) void syncIntervention(id)
+      },
+
+      watchPhotos(interventionId, onData) {
+        return backend.watchPhotos(interventionId, onData, (e) => notify(`Photos : ${e.message}`, 'error'))
+      },
+
+      async addPhotos(interventionId, files) {
+        const i = findIntervention(interventionId)
+        if (!i) return []
+        const ids: string[] = []
+        for (const file of files) {
+          try {
+            const p = await preparePhoto(file)
+            const id = backend.newId()
+            await backend.addPhoto(
+              { id, interventionId, clientId: i.clientId, caption: '', createdAt: now(), width: p.width, height: p.height, size: p.full.size, thumb: p.thumb },
+              p.full,
+            )
+            ids.push(id)
+          } catch (e) {
+            notify(`Photo non ajoutée : ${(e as Error).message}`, 'error')
+          }
+        }
+        return ids
+      },
+
+      setPhotoCaption(id, caption) {
+        backend.updatePhoto(id, { caption: caption.trim() })
+      },
+
+      deletePhoto(id) {
+        backend.deletePhoto(id)
+      },
+
+      loadPhoto(id) {
+        return backend.loadPhoto(id)
+      },
+
       saveSettings(s) {
         putSettings(s)
+        // Seuils ou statuts d'arrêt modifiés : on met à jour les notifications dans l'agenda.
+        if (s.calendarEnabled && calendar.hasValidToken()) {
+          dataRef.current.interventions.filter((i) => deadlineEventsNeedSync(i, s)).forEach((i) => void syncIntervention(i.id, { quiet: true }))
+        }
       },
 
       async connectCalendar() {
@@ -391,7 +530,7 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
       syncAll,
     } satisfies Store)
     return api
-  }, [data, loaded, user, online, toasts, syncing, notify, dismissToast, backend, putClient, putIntervention, putSettings, syncIntervention, syncAll, apply])
+  }, [data, ready, user, online, toasts, syncing, clock, notify, dismissToast, backend, putClient, putIntervention, putSettings, syncIntervention, syncAll, apply])
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
 }

@@ -7,6 +7,10 @@ import { confirmationMessage, interventionAddress, mapsHref, smsHref, telHref, w
 import { fullName } from '../lib/text'
 import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
+import { UrgencyBadge } from '../components/UrgencyBadge'
+import { DeviceCard, DocumentsCard, TrackingCard } from '../components/InterventionExtras'
+import { PhotosSection } from '../components/PhotosSection'
+import { trackingInfo } from '../lib/tracking'
 import { ActionTile, Button, Card, Chip, Input, LinkButton, PageTitle, Section, Textarea } from '../components/ui'
 
 function SyncState({ state }: { state?: string | null }) {
@@ -85,6 +89,7 @@ export function InterventionPage() {
   const phone = client?.phones?.[0]?.number
   const reminders = [...i.reminders].sort((a, b) => Number(a.done) - Number(b.done) || a.at - b.at)
   const log = [...i.log].sort((a, b) => b.at - a.at)
+  const tracking = trackingInfo(i, data.settings, store.now)
 
   async function remove() {
     if (!window.confirm(`Supprimer l'intervention ${i!.ref} ? Son RDV et ses rappels seront retirés de l'agenda.`)) return
@@ -114,8 +119,9 @@ export function InterventionPage() {
         actions={<LinkButton to={`/interventions/${i.id}/modifier`} variant="ghost" size="sm" icon="edit" aria-label="Modifier" />}
       />
 
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <StatusBadge status={status} fallback={i.status} />
+        <UrgencyBadge level={tracking.level} days={tracking.elapsedDays} />
         <SyncState state={i.calendarSync} />
       </div>
 
@@ -137,6 +143,8 @@ export function InterventionPage() {
           ))}
         </div>
       </Section>
+
+      <TrackingCard i={i} />
 
       <Section title="Rendez-vous">
         <Card>
@@ -173,6 +181,12 @@ export function InterventionPage() {
           )}
         </Card>
       </Section>
+
+      <DeviceCard i={i} />
+
+      <DocumentsCard i={i} client={client} />
+
+      <PhotosSection intervention={i} />
 
       <Section
         title="Rappels"
