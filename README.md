@@ -25,6 +25,22 @@ sans réseau et synchronise tout dès que la connexion revient.
 | Types d'intervention, statuts, modèle de SMS modifiables | Réglages |
 | Mode hors ligne, mode sombre, installation sur l'écran d'accueil | Partout |
 
+## Ajouts de la V2
+
+| Fonction | Où |
+| --- | --- |
+| Appareil : type, marque, modèle, n° de série (cherchables) | Intervention > Modifier |
+| Fiche atelier PDF : n° de dossier en gros, QR code vers le dossier, client, appareil | Intervention > Fiches |
+| Fiche d'enlèvement signée au doigt, PDF envoyé au client par « Partager » | Intervention > Fiches |
+| Suivi des délais : rappel, Urgence, Urgence absolue, notifications via Google Agenda | Intervention, Aujourd'hui, Suivi, Réglages |
+| Photos par intervention, légendes, zoom pour lire la plaque signalétique | Intervention > Photos |
+| En-tête des fiches (entreprise, SIRET) et texte de la fiche d'enlèvement | Réglages |
+
+Les photos sont compressées (300 à 500 Ko) et rangées dans Firestore (`photos` pour la vignette et
+la légende, `photoFiles` pour l'image en grand). La formule gratuite (1 Gio) en contient environ 2 000.
+
+Revenir à la version précédente : voir [docs/VERSIONS.md](docs/VERSIONS.md).
+
 ## Technique
 
 - React 19 + TypeScript, Vite, Tailwind CSS, application web installable (PWA).

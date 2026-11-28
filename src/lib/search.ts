@@ -25,7 +25,13 @@ interface InterventionEntry {
   title: string
   type: string
   clientName: string
+  /** Type, marque, modèle et numéro de série de l'appareil. */
+  device: string
+  /** Numéro de série et modèle sans espaces ni tirets, pour une recherche exacte. */
+  codes: string[]
 }
+
+const compactCode = (s?: string) => normalize(s).replace(/[\s.\-/]/g, '')
 
 /**
  * Index de recherche : construit une fois, interrogé à chaque frappe.
@@ -54,6 +60,8 @@ export function createSearchIndex(clients: Client[], interventions: Intervention
       title: normalize(`${i.title} ${i.description ?? ''}`),
       type: normalize(i.type),
       clientName: c ? normalize(fullName(c)) : '',
+      device: normalize([i.device?.type, i.device?.brand, i.device?.model, i.device?.serial].filter(Boolean).join(' ')),
+      codes: [i.device?.serial, i.device?.model].map(compactCode).filter((x) => x.length >= 3),
     }
   })
 
@@ -75,6 +83,7 @@ export function createSearchIndex(clients: Client[], interventions: Intervention
     keys: [
       { name: 'title', weight: 2 },
       { name: 'type', weight: 1 },
+      { name: 'device', weight: 1.5 },
     ],
     threshold: 0.3,
     ignoreLocation: true,
@@ -99,6 +108,12 @@ export function createSearchIndex(clients: Client[], interventions: Intervention
         })
         .map((e) => e.intervention)
     }
+
+    // Numéro de série ou référence de modèle (même partiel, au moins 4 caractères).
+    const codeQuery = q.replace(/[\s.\-/]/g, '')
+    const codeHits =
+      codeQuery.length >= 4 ? interventionEntries.filter((e) => e.codes.some((c) => c.includes(codeQuery))).map((e) => e.intervention) : []
+    refHits = dedupe([...refHits, ...codeHits])
 
     // Numéro de téléphone (au moins 2 chiffres, rien d'autre).
     if (/^\d{2,}$/.test(compact)) {

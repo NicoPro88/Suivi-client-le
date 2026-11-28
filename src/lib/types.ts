@@ -49,6 +49,85 @@ export interface Appointment {
   durationMin: number
 }
 
+/** Appareil réparé (facultatif : rien pour une installation électrique). */
+export interface Device {
+  type?: string
+  brand?: string
+  model?: string
+  serial?: string
+}
+
+/** Coordonnées de l'entreprise, en tête des fiches PDF. */
+export interface CompanyInfo {
+  name: string
+  address: string
+  phone: string
+  email: string
+  siret: string
+}
+
+/**
+ * Fiche d'enlèvement signée chez le client.
+ * Tout ce qui figure sur le PDF est recopié ici au moment de la signature :
+ * le PDF régénéré plus tard est identique à celui remis au client.
+ */
+export interface Pickup {
+  /** Date et heure de prise en charge. */
+  at: number
+  address: string
+  device: Device
+  condition?: string
+  accessories?: string
+  client: { name: string; phone?: string; email?: string }
+  company: CompanyInfo
+  terms?: string
+  signerName: string
+  /** Signature du client (image PNG en data URL). */
+  signature: string
+  signedAt: number
+}
+
+/** Seuils du suivi des délais. */
+export type UrgencyKey = 'reminder' | 'urgent' | 'critical'
+export type UrgencyLevel = 'none' | UrgencyKey
+
+export interface Delay {
+  value: number
+  unit: 'days' | 'weeks' | 'months'
+}
+
+export interface Threshold extends Delay {
+  /** Notification sur le téléphone (événement dans Google Agenda). */
+  notify: boolean
+}
+
+export interface TrackingSettings {
+  /** first-contact : 1er RDV chez le client, enlèvement ou réception à l'atelier. creation : dès la création. */
+  start: 'first-contact' | 'creation'
+  /** Statuts qui arrêtent le suivi et annulent les rappels à venir. */
+  stopStatuses: string[]
+  reminder: Threshold
+  urgent: Threshold
+  critical: Threshold
+  /** Heure des notifications le jour du seuil. */
+  notifyHour: number
+}
+
+/** Photo rattachée à une intervention (l'image en grand est rangée à part). */
+export interface PhotoMeta {
+  id: string
+  interventionId: string
+  clientId: string
+  caption: string
+  createdAt: number
+  width: number
+  height: number
+  /** Poids de l'image en grand, en octets. */
+  size: number
+  /** Vignette JPEG en data URL. */
+  thumb: string
+}
+
 export interface Intervention {
   id: string
   /** Référence lisible, ex. 2026-0142. */
@@ -64,6 +143,16 @@ export interface Intervention {
   calendarEventId?: string | null
   /** État de la synchronisation Google Agenda (absent = jamais demandé). */
   calendarSync?: SyncState | null
+  device?: Device | null
+  /** Date de dépôt ou de réception de l'appareil à l'atelier. */
+  receivedAt?: number | null
+  /** Premier RDV chez le client : figé une fois l'heure passée, même si le RDV est déplacé ensuite. */
+  firstVisitAt?: number | null
+  pickup?: Pickup | null
+  /** Événements Google Agenda des seuils de délai (rappel, urgence, urgence absolue). */
+  deadlineEvents?: Partial<Record<UrgencyKey, { id: string; at: number }>> | null
+  /** Dernier niveau d'urgence noté dans le journal. */
+  urgencyLogged?: UrgencyLevel | null
   log: LogEntry[]
   reminders: Reminder[]
   createdAt: number
@@ -90,6 +179,10 @@ export interface Settings {
   defaultDurationMin: number
   smsTemplate: string
   signature: string
+  company: CompanyInfo
+  /** Texte libre en bas de la fiche d'enlèvement (conditions, frais de diagnostic…). */
+  pickupTerms: string
+  tracking: TrackingSettings
 }
 
 export interface AppData {

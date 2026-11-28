@@ -1,7 +1,8 @@
 import { APP_NAME, TIME_ZONE } from '../config'
 import { interventionAddress } from './links'
 import { formatPhone, fullName } from './text'
-import type { Client, Intervention, Reminder, Settings } from './types'
+import type { Client, Intervention, Reminder, Settings, UrgencyKey } from './types'
+import { delayLabel } from './tracking'
 
 export interface CalendarEvent {
   summary: string
@@ -68,5 +69,42 @@ export function buildReminderEvent(r: Reminder, i: Intervention, c: Client | und
     end: { dateTime: new Date(r.at + 15 * 60_000).toISOString(), timeZone: TIME_ZONE },
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] },
     extendedProperties: { private: { app: 'fil-rouge', interventionId: i.id, reminderId: r.id, kind: 'rappel' } },
+  }
+}
+
+const DEADLINE_TITLES: Record<UrgencyKey, string> = {
+  reminder: '⏱ À relancer',
+  urgent: '🔴 Urgence',
+  critical: '⛔ Urgence absolue',
+}
+
+/** Notification d'un seuil de délai (rappel, urgence, urgence absolue) dans Google Agenda. */
+export function buildDeadlineEvent(
+  key: UrgencyKey,
+  at: number,
+  i: Intervention,
+  c: Client | undefined,
+  settings: Settings,
+  base: string,
+): CalendarEvent {
+  const delay = delayLabel(settings.tracking[key])
+  const description = [
+    `Dossier ${i.ref} ouvert depuis ${delay} sans être terminé.`,
+    '',
+    c ? `Client : ${fullName(c)}` : null,
+    ...phoneLines(c),
+    `Intervention : ${i.type} – ${i.title}`,
+    '',
+    `Ouvrir le dossier dans ${APP_NAME} : ${interventionUrl(i, base)}`,
+  ]
+    .filter((l) => l !== null)
+    .join('\n')
+  return {
+    summary: `${DEADLINE_TITLES[key]} – dossier ${i.ref}${c ? ` – ${fullName(c)}` : ''}`,
+    description,
+    start: { dateTime: new Date(at).toISOString(), timeZone: TIME_ZONE },
+    end: { dateTime: new Date(at + 15 * 60_000).toISOString(), timeZone: TIME_ZONE },
+    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] },
+    extendedProperties: { private: { app: 'fil-rouge', interventionId: i.id, kind: 'delai', level: key } },
   }
 }

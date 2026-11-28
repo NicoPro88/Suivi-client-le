@@ -34,7 +34,7 @@ export function interventionsCsv(data: AppData): string {
   const clients = new Map(data.clients.map((c) => [c.id, c]))
   const statuses = new Map(data.settings.statuses.map((s) => [s.id, s.label]))
   return toCsv(
-    ['Référence', 'Client', 'Type', 'Intitulé', 'Statut', 'RDV', 'Adresse du chantier', 'Description', 'Créée le'],
+    ['Référence', 'Client', 'Type', 'Intitulé', 'Statut', 'RDV', 'Adresse du chantier', 'Description', 'Appareil', 'Marque', 'Modèle', 'N° de série', "Reçu à l'atelier", 'Créée le'],
     data.interventions.map((i) => {
       const c = clients.get(i.clientId)
       return [
@@ -46,6 +46,11 @@ export function interventionsCsv(data: AppData): string {
         i.appointment ? formatDateTime(i.appointment.start) : '',
         i.siteAddress?.label ?? c?.address?.label ?? '',
         i.description,
+        i.device?.type,
+        i.device?.brand,
+        i.device?.model,
+        i.device?.serial,
+        i.receivedAt ? formatDateTime(i.receivedAt) : '',
         formatDateTime(i.createdAt),
       ]
     }),

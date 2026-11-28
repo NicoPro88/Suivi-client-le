@@ -2,11 +2,12 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useStore } from '../data/store'
 import { DURATION_OPTIONS } from '../lib/defaults'
-import { addDays, atHour, fromLocalInput, toLocalInput } from '../lib/dates'
+import { addDays, atHour, fromLocalInput, startOfDay, toLocalInput } from '../lib/dates'
 import { createSearchIndex } from '../lib/search'
 import { fullName } from '../lib/text'
-import type { Address } from '../lib/types'
+import type { Address, Device } from '../lib/types'
 import { AddressInput } from '../components/AddressInput'
+import { cleanDevice, DeviceFields, hasDevice } from '../components/DeviceFields'
 import { Button, Card, Chip, Field, Input, PageTitle, Select, Textarea } from '../components/ui'
 
 function ClientPicker({ onPick }: { onPick: (id: string) => void }) {
@@ -52,6 +53,10 @@ export function InterventionFormPage() {
   const [withRdv, setWithRdv] = useState(existing ? Boolean(existing.appointment) : true)
   const [start, setStart] = useState(() => toLocalInput(existing?.appointment?.start ?? atHour(addDays(Date.now(), 1), 9)))
   const [duration, setDuration] = useState(existing?.appointment?.durationMin ?? settings.defaultDurationMin)
+  const [device, setDevice] = useState<Device>(existing?.device ?? {})
+  const [showDevice, setShowDevice] = useState(existing ? hasDevice(existing.device) : true)
+  const [atWorkshop, setAtWorkshop] = useState(Boolean(existing?.receivedAt))
+  const [receivedDay, setReceivedDay] = useState(() => toLocalInput(existing?.receivedAt ?? Date.now()).slice(0, 10))
   const [error, setError] = useState('')
 
   if (id && !existing) return <PageTitle title="Intervention introuvable" back="/interventions" />
@@ -63,6 +68,11 @@ export function InterventionFormPage() {
     const startMs = withRdv ? fromLocalInput(start) : null
     if (withRdv && !startMs) return setError('Indique la date et l’heure du rendez-vous.')
     const appointment = withRdv && startMs ? { start: startMs, durationMin: duration } : null
+    const receivedMs = atWorkshop ? fromLocalInput(`${receivedDay}T09:00`) : null
+    if (atWorkshop && !receivedMs) return setError("Indique la date de dépôt à l'atelier.")
+    // Même jour qu'avant : on garde l'heure exacte enregistrée avec le bouton « Appareil reçu ».
+    const receivedAt =
+      receivedMs && existing?.receivedAt && startOfDay(existing.receivedAt) === startOfDay(receivedMs) ? existing.receivedAt : receivedMs
     // Nouveau dossier : « RDV fixé » s'il y a un RDV, sinon « Nouveau ».
     const status = existing?.status ?? (appointment ? 'rdv' : 'nouveau')
     const newId = store.saveIntervention({
@@ -75,6 +85,8 @@ export function InterventionFormPage() {
       siteAddress: otherSite && siteAddress.label.trim() ? siteAddress : null,
       status,
       appointment,
+      device: showDevice ? cleanDevice(device) : (existing?.device ?? null),
+      receivedAt,
     })
     store.notify(existing ? 'Intervention mise à jour.' : appointment ? 'Intervention créée, RDV envoyé à l’agenda.' : 'Intervention créée.')
     navigate(`/interventions/${newId}`, { replace: true })
@@ -152,6 +164,19 @@ export function InterventionFormPage() {
       </Card>
 
       <Card className="mt-4 space-y-4">
+        {showDevice ? (
+          <>
+            <p className="font-semibold">Appareil (facultatif)</p>
+            <DeviceFields value={device} onChange={setDevice} />
+          </>
+        ) : (
+          <button type="button" className="text-sm font-semibold text-brand-700 dark:text-brand-300" onClick={() => setShowDevice(true)}>
+            + Renseigner l'appareil (type, marque, modèle, n° de série)
+          </button>
+        )}
+      </Card>
+
+      <Card className="mt-4 space-y-4">
         <label className="flex items-center gap-3">
           <input type="checkbox" checked={withRdv} onChange={(e) => setWithRdv(e.target.checked)} className="size-5 accent-brand-600" />
           <span className="font-semibold">Fixer un rendez-vous</span>
@@ -173,6 +198,18 @@ export function InterventionFormPage() {
           </div>
         )}
         {withRdv && store.data.settings.calendarEnabled && <p className="text-xs text-zinc-500">Le RDV sera ajouté à ton Google Agenda « Interventions ».</p>}
+        <label className="flex items-center gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+          <input type="checkbox" checked={atWorkshop} onChange={(e) => setAtWorkshop(e.target.checked)} className="size-5 accent-brand-600" />
+          <span className="font-semibold">Appareil déposé à l'atelier</span>
+        </label>
+        {atWorkshop && (
+          <Field label="Date de dépôt">
+            <Input type="date" value={receivedDay} onChange={(e) => setReceivedDay(e.target.value)} />
+          </Field>
+        )}
+        {settings.tracking.start === 'first-contact' && (
+          <p className="text-xs text-zinc-500">Le suivi du délai démarre au premier RDV chez le client ou au dépôt à l'atelier.</p>
+        )}
       </Card>
 
       {error && <p className="mt-3 font-semibold text-red-700">{error}</p>}

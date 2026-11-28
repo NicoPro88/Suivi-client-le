@@ -26,7 +26,8 @@ export function firebase() {
     void setPersistence(auth, browserLocalPersistence)
     // Cache persistant : l'appli fonctionne sans réseau et se resynchronise ensuite.
     db = initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      // 200 Mo pour garder aussi les photos déjà ouvertes, consultables sans réseau.
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: 200 * 1024 * 1024 }),
       ignoreUndefinedProperties: true,
     })
   }

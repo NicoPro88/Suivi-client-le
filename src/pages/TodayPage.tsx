@@ -10,12 +10,24 @@ import { calendar } from '../lib/calendar'
 import { Icon } from '../components/Icon'
 import { InterventionRow } from '../components/InterventionRow'
 import { Button, Card, EmptyState, LinkButton, Section } from '../components/ui'
+import { trackingInfo, URGENCY_RANK } from '../lib/tracking'
 
 export function TodayPage() {
   const store = useStore()
   const { data } = store
   const view = useMemo(() => computeToday(data.interventions, data.clients, data.settings.statuses), [data])
   const clientOf = (id: string) => data.clients.find((c) => c.id === id)
+  // Dossiers qui ont passé un seuil de délai, les plus urgents d'abord.
+  const late = useMemo(
+    () =>
+      data.interventions
+        .map((i) => ({ i, info: trackingInfo(i, data.settings, store.now) }))
+        .filter(({ info }) => info.level !== 'none')
+        .sort((a, b) => URGENCY_RANK[b.info.level] - URGENCY_RANK[a.info.level] || b.info.elapsedDays - a.info.elapsedDays),
+    [data.interventions, data.settings, store.now],
+  )
+  const lateIds = new Set(late.map(({ i }) => i.id))
+  const openRest = view.open.filter((i) => !lateIds.has(i.id))
   const [connecting, setConnecting] = useState(false)
 
   const greeting = new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir'
@@ -95,6 +107,23 @@ export function TodayPage() {
         </Section>
       )}
 
+      {late.length > 0 && (
+        <Section title="Délais dépassés" count={late.length}>
+          <ul className="space-y-2">
+            {late.slice(0, 10).map(({ i }) => (
+              <li key={i.id}>
+                <InterventionRow i={i} />
+              </li>
+            ))}
+          </ul>
+          {late.length > 10 && (
+            <Link to="/interventions" className="mt-2 block px-1 text-sm font-semibold text-brand-700 dark:text-brand-300">
+              Voir les {late.length} dossiers
+            </Link>
+          )}
+        </Section>
+      )}
+
       <Section title="Rendez-vous du jour" count={view.appointmentsToday.length}>
         {view.appointmentsToday.length === 0 ? (
           <EmptyState icon="calendar" title="Aucun rendez-vous aujourd'hui" />
@@ -140,16 +169,16 @@ export function TodayPage() {
         </Section>
       )}
 
-      <Section title="Chantiers en cours" count={view.open.length} action={<Link to="/interventions" className="text-sm font-semibold text-brand-700 dark:text-brand-300">Tout voir</Link>}>
-        {view.open.length === 0 ? (
-          <EmptyState icon="wrench" title="Aucun chantier en cours">
+      <Section title="Chantiers en cours" count={openRest.length} action={<Link to="/interventions" className="text-sm font-semibold text-brand-700 dark:text-brand-300">Tout voir</Link>}>
+        {openRest.length === 0 ? (
+          <EmptyState icon="wrench" title={late.length ? 'Aucun autre chantier en cours' : 'Aucun chantier en cours'}>
             <LinkButton to="/clients/nouveau" variant="primary" size="sm" icon="plus" className="mt-2">
               Nouveau client
             </LinkButton>
           </EmptyState>
         ) : (
           <ul className="space-y-2">
-            {view.open.slice(0, 8).map((i) => (
+            {openRest.slice(0, 8).map((i) => (
               <li key={i.id}>
                 <InterventionRow i={i} />
               </li>
