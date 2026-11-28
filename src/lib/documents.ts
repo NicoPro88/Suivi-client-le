@@ -1,4 +1,5 @@
 import logoUrl from '../assets/logo.png'
+import { DEMO_MODE } from '../config'
 import { interventionUrl } from './calendarEvents'
 import type { Client, Intervention, Pickup, Settings } from './types'
 
@@ -69,7 +70,8 @@ export function downloadFile(file: Blob, name: string) {
  */
 export function openFile(file: File) {
   const android = /Android/i.test(navigator.userAgent)
-  if (!android) {
+  // La démo en ligne tourne dans une page protégée qui bloque les téléchargements : on tente l'onglet partout.
+  if (!android || DEMO_MODE) {
     const url = URL.createObjectURL(file)
     const w = window.open(url, '_blank')
     if (w) {

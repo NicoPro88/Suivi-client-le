@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DEMO_MODE } from '../config'
 import { useStore } from '../data/store'
 import { canShareFile, openFile, shareFile } from '../lib/documents'
 import { formatTime } from '../lib/dates'
@@ -80,6 +81,7 @@ export function PdfActions({
         )}
       </div>
       {!auto && <p className="text-xs text-zinc-500">Fiche préparée à {formatTime(current.at)} avec les infos du dossier.</p>}
+      {DEMO_MODE && <p className="text-xs text-zinc-500">Démo en ligne : l'ouverture du PDF peut être bloquée par la page de démo. Dans l'appli, il s'ouvre normalement.</p>}
     </div>
   )
 }
