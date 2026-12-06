@@ -36,6 +36,15 @@ sans réseau et synchronise tout dès que la connexion revient.
 | Photos par intervention, légendes, zoom pour lire la plaque signalétique | Intervention > Photos |
 | En-tête des fiches (entreprise, SIRET) et texte de la fiche d'enlèvement | Réglages |
 
+## Prix proposé au client
+
+| Fonction | Où |
+| --- | --- |
+| Prix proposé (facultatif), noté dans le journal à chaque changement | Intervention > Modifier, encadré « Prix proposé » |
+| Mention TTC, HT ou « TVA non applicable, art. 293 B du CGI » | Réglages > Prix proposés |
+| Prix imprimé sur la fiche atelier et sur la fiche d'enlèvement signée | Intervention > Fiches |
+| Colonne « Prix proposé » dans l'export Excel des interventions | Réglages |
+
 Les photos sont compressées (300 à 500 Ko) et rangées dans Firestore (`photos` pour la vignette et
 la légende, `photoFiles` pour l'image en grand). La formule gratuite (1 Gio) en contient environ 2 000.
 

@@ -4,6 +4,7 @@ import { useStore } from '../data/store'
 import { DURATION_OPTIONS } from '../lib/defaults'
 import { addDays, atHour, fromLocalInput, startOfDay, toLocalInput } from '../lib/dates'
 import { createSearchIndex } from '../lib/search'
+import { parsePrice, priceInput, vatShort } from '../lib/price'
 import { fullName } from '../lib/text'
 import type { Address, Device } from '../lib/types'
 import { AddressInput } from '../components/AddressInput'
@@ -48,6 +49,7 @@ export function InterventionFormPage() {
   const [customType, setCustomType] = useState(existing && !settings.types.includes(existing.type))
   const [title, setTitle] = useState(existing?.title ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
+  const [price, setPrice] = useState(() => priceInput(existing?.price))
   const [otherSite, setOtherSite] = useState(Boolean(existing?.siteAddress?.label))
   const [siteAddress, setSiteAddress] = useState<Address>(existing?.siteAddress ?? { label: '' })
   const [withRdv, setWithRdv] = useState(existing ? Boolean(existing.appointment) : true)
@@ -65,6 +67,8 @@ export function InterventionFormPage() {
     e.preventDefault()
     if (!clientId || !client) return setError('Choisis le client.')
     if (!type.trim()) return setError("Choisis le type d'intervention.")
+    const priceValue = parsePrice(price)
+    if (priceValue != null && Number.isNaN(priceValue)) return setError('Le prix proposé n’est pas compris : écris par exemple 120 ou 85,50.')
     const startMs = withRdv ? fromLocalInput(start) : null
     if (withRdv && !startMs) return setError('Indique la date et l’heure du rendez-vous.')
     const appointment = withRdv && startMs ? { start: startMs, durationMin: duration } : null
@@ -82,6 +86,7 @@ export function InterventionFormPage() {
       type: type.trim(),
       title: title.trim() || type.trim(),
       description: description.trim() || undefined,
+      price: priceValue,
       siteAddress: otherSite && siteAddress.label.trim() ? siteAddress : null,
       status,
       appointment,
@@ -150,6 +155,20 @@ export function InterventionFormPage() {
 
         <Field label="Détails (facultatif)">
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Symptômes, matériel, accès…" />
+        </Field>
+
+        <Field label="Prix proposé au client (facultatif)" hint="Le montant annoncé au client. Il figure sur la fiche atelier et la fiche d'enlèvement.">
+          <div className="flex items-center gap-2">
+            <Input
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="Ex. : 120 ou 85,50"
+              className="max-w-40 text-right"
+            />
+            <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">{vatShort(settings.priceVat)}</span>
+          </div>
         </Field>
 
         <label className="flex items-center gap-3">

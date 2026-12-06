@@ -6,6 +6,7 @@ import { fromLocalInput, toLocalInput } from '../lib/dates'
 import { pickupPdf } from '../lib/documents'
 import { interventionAddress } from '../lib/links'
 import { pdfDateTime } from '../lib/pdfDates'
+import { parsePrice, priceInput, priceLabel, vatShort } from '../lib/price'
 import { formatPhone, fullName } from '../lib/text'
 import type { Device, Pickup } from '../lib/types'
 import { DeviceFields } from '../components/DeviceFields'
@@ -48,6 +49,7 @@ export function PickupPage() {
   const [device, setDevice] = useState<Device>(source?.device ?? i?.device ?? {})
   const [condition, setCondition] = useState(source?.condition ?? '')
   const [accessories, setAccessories] = useState(source?.accessories ?? '')
+  const [price, setPrice] = useState(() => priceInput(i?.price))
   const [signerName, setSignerName] = useState(source?.signerName ?? (client ? fullName(client) : ''))
   const [error, setError] = useState('')
   const [empty, setEmpty] = useState(true)
@@ -57,6 +59,7 @@ export function PickupPage() {
 
   const back = `/interventions/${i.id}`
   const phone = client?.phones?.find((p) => p.number)?.number
+  const priceValue = parsePrice(price)
   const draft = (): Omit<Pickup, 'signature' | 'signedAt'> => ({
     at: fromLocalInput(at) ?? Date.now(),
     address: address.trim(),
@@ -66,6 +69,8 @@ export function PickupPage() {
     client: { name: client ? fullName(client) : 'Client', phone, email: client?.email },
     company: { ...data.settings.company },
     terms: data.settings.pickupTerms.trim(),
+    // Le prix est recopié tel qu'imprimé : la fiche régénérée plus tard reste identique.
+    ...(priceValue != null && !Number.isNaN(priceValue) ? { price: priceLabel(priceValue, data.settings.priceVat) } : {}),
     signerName: signerName.trim(),
   })
 
@@ -95,6 +100,7 @@ export function PickupPage() {
           <Row label="N° de série" value={p.device.serial || 'Non connu'} />
           <Row label="État apparent" value={p.condition} />
           <Row label="Accessoires emportés" value={p.accessories} />
+          {p.price && <Row label="Prix proposé" value={p.price} />}
           <Row label="Adresse d'enlèvement" value={p.address} />
           <img src={p.signature} alt="Signature du client" className="mt-2 max-h-28 rounded-lg bg-white p-2 ring-1 ring-zinc-200" />
         </Card>
@@ -141,6 +147,7 @@ export function PickupPage() {
             <Row label="N° de série" value={d.device.serial || 'Non connu'} />
             <Row label="État apparent" value={d.condition || 'Non précisé'} />
             <Row label="Accessoires emportés" value={d.accessories || 'Aucun'} />
+            {d.price && <Row label="Prix proposé" value={d.price} />}
           </div>
           {d.terms && <p className="mt-2 text-xs whitespace-pre-line text-zinc-500">{d.terms}</p>}
           <div className="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-700">
@@ -172,7 +179,7 @@ export function PickupPage() {
               if (!signerName.trim()) return setError('Indique le nom de la personne qui signe.')
               const signature = pad.current?.toDataUrl()
               if (!signature) return setError('La signature est vide.')
-              store.savePickup(i.id, { ...draft(), signerName: signerName.trim(), signature, signedAt: Date.now() })
+              store.savePickup(i.id, { ...draft(), signerName: signerName.trim(), signature, signedAt: Date.now() }, priceValue)
               store.notify('Fiche d’enlèvement signée et enregistrée dans le dossier.')
               setError('')
               setStep('done')
@@ -228,6 +235,19 @@ export function PickupPage() {
             ))}
           </div>
         </div>
+        <Field label="Prix proposé (facultatif)" hint="Imprimé sur la fiche signée. Laisse vide pour ne pas l'afficher au client.">
+          <div className="flex items-center gap-2">
+            <Input
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="Ex. : 120 ou 85,50"
+              className="max-w-40 text-right"
+            />
+            <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">{vatShort(data.settings.priceVat)}</span>
+          </div>
+        </Field>
         <Field label="Nom du signataire" hint="Par défaut le client ; change-le si quelqu'un d'autre signe.">
           <Input value={signerName} onChange={(e) => setSignerName(e.target.value)} />
         </Field>
@@ -248,6 +268,7 @@ export function PickupPage() {
         onClick={() => {
           if (!fromLocalInput(at)) return setError('Indique la date de prise en charge.')
           if (!address.trim()) return setError("Indique l'adresse d'enlèvement.")
+          if (Number.isNaN(priceValue)) return setError('Le prix proposé n’est pas compris : écris par exemple 120 ou 85,50.')
           setError('')
           setEmpty(true)
           setStep('sign')

@@ -3,8 +3,9 @@ import qrcode from 'qrcode-generator'
 import { APP_NAME } from '../config'
 import { PICKUP_MENTION } from './defaults'
 import { pdfDate, pdfDateTime } from './pdfDates'
+import { priceLabel } from './price'
 import { formatPhone, fullName } from './text'
-import type { Client, CompanyInfo, Device, Intervention, Pickup } from './types'
+import type { Client, CompanyInfo, Device, Intervention, Pickup, PriceVat } from './types'
 
 /**
  * Fiches PDF (A4) : fiche atelier pour le bac de pièces et fiche d'enlèvement signée.
@@ -160,6 +161,8 @@ export interface WorkshopSheetInput {
   intervention: Intervention
   client?: Client | null
   company: CompanyInfo
+  /** Mention de TVA à côté du prix proposé (TTC par défaut). */
+  priceVat?: PriceVat
   /** Adresse qui ouvre le dossier dans l'appli (QR code). */
   url: string
   now?: number
@@ -245,6 +248,7 @@ export function buildWorkshopSheet(input: WorkshopSheetInput, assets: PdfAssets 
   s.y += s.field('Type', i.type, M, s.y, CONTENT_W, { size: 11 })
   s.y += s.field('Motif', i.title, M, s.y, CONTENT_W, { size: 12, bold: true, maxLines: 2 })
   if (i.description?.trim()) s.y += s.field('Détails', i.description.trim(), M, s.y, CONTENT_W, { size: 10.5, maxLines: 6 })
+  if (i.price != null) s.y += s.field('Prix proposé au client', priceLabel(i.price, input.priceVat), M, s.y, CONTENT_W, { size: 13, bold: true })
 
   // Notes atelier : lignes pour écrire à la main.
   const bandY = PAGE_H - 30
@@ -306,6 +310,7 @@ export function buildPickupSheet({ intervention: i, pickup: p }: PickupSheetInpu
   if (contact) s.y += s.field('Contact', contact, M, s.y, CONTENT_W, { size: 10.5 })
   s.y += s.field("Adresse d'enlèvement", p.address || '–', M, s.y, CONTENT_W, { size: 11, maxLines: 3 })
   s.y += s.field('Intervention', `${i.type} – ${i.title}`, M, s.y, CONTENT_W, { size: 10.5, maxLines: 2 })
+  if (p.price?.trim()) s.y += s.field('Prix proposé', p.price.trim(), M, s.y, CONTENT_W, { size: 12, bold: true })
   s.y += 3
 
   // Appareil.

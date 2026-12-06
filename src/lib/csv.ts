@@ -1,5 +1,6 @@
 import type { AppData, Client, Intervention } from './types'
 import { formatDateTime } from './dates'
+import { vatShort } from './price'
 import { formatPhone, fullName } from './text'
 
 /** CSV au format Excel français : séparateur « ; », BOM UTF-8 pour les accents. */
@@ -34,7 +35,7 @@ export function interventionsCsv(data: AppData): string {
   const clients = new Map(data.clients.map((c) => [c.id, c]))
   const statuses = new Map(data.settings.statuses.map((s) => [s.id, s.label]))
   return toCsv(
-    ['Référence', 'Client', 'Type', 'Intitulé', 'Statut', 'RDV', 'Adresse du chantier', 'Description', 'Appareil', 'Marque', 'Modèle', 'N° de série', "Reçu à l'atelier", 'Créée le'],
+    ['Référence', 'Client', 'Type', 'Intitulé', 'Statut', 'RDV', 'Adresse du chantier', 'Description', `Prix proposé (${vatShort(data.settings.priceVat)})`, 'Appareil', 'Marque', 'Modèle', 'N° de série', "Reçu à l'atelier", 'Créée le'],
     data.interventions.map((i) => {
       const c = clients.get(i.clientId)
       return [
@@ -46,6 +47,8 @@ export function interventionsCsv(data: AppData): string {
         i.appointment ? formatDateTime(i.appointment.start) : '',
         i.siteAddress?.label ?? c?.address?.label ?? '',
         i.description,
+        // Nombre avec virgule : Excel le reconnaît et peut faire des totaux.
+        i.price != null ? i.price.toFixed(2).replace('.', ',') : '',
         i.device?.type,
         i.device?.brand,
         i.device?.model,

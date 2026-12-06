@@ -7,6 +7,7 @@ import { calendar, CalendarError } from '../lib/calendar'
 import { buildAppointmentEvent, buildDeadlineEvent, buildReminderEvent } from '../lib/calendarEvents'
 import { deadlineEventsNeedSync, levelLogText, trackingInfo, URGENCY_KEYS, URGENCY_RANK, wantedDeadlineEvents } from '../lib/tracking'
 import { preparePhoto } from '../lib/photos'
+import { priceLogText } from '../lib/price'
 import type { Backend } from './backend'
 
 export interface Toast {
@@ -51,7 +52,8 @@ interface Store {
   setReminderDone(id: string, reminderId: string, done: boolean): void
   deleteReminder(id: string, reminderId: string): Promise<void>
   markReceived(id: string, at?: number): void
-  savePickup(id: string, pickup: Pickup): void
+  /** Enregistre la fiche signée ; un prix saisi sur la fiche devient aussi le prix proposé du dossier. */
+  savePickup(id: string, pickup: Pickup, price?: number | null): void
   watchPhotos(interventionId: string, onData: (photos: PhotoMeta[]) => void): () => void
   /** Prépare et enregistre les photos ; renvoie les identifiants créés. */
   addPhotos(interventionId: string, files: File[]): Promise<string[]>
@@ -362,6 +364,8 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
           updatedAt: now(),
         } as Intervention)
         if (!existing) i.log = [...(input.log ?? []), ...created]
+        const priceChange = priceLogText(existing?.price, i.price, dataRef.current.settings.priceVat)
+        if (priceChange) i.log = [...i.log, logEntry(priceChange, 'system')]
         putIntervention(i)
         void syncIntervention(id)
         return id
@@ -454,16 +458,23 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
         if (needs) void syncIntervention(id)
       },
 
-      savePickup(id, pickup) {
+      savePickup(id, pickup, price) {
         const i = findIntervention(id)
         if (!i) return
         const device: Device = { ...i.device, ...pickup.device }
+        const newPrice = price ?? i.price ?? null
+        const priceChange = priceLogText(i.price, newPrice, dataRef.current.settings.priceVat)
         const next: Intervention = {
           ...i,
           pickup,
           device,
+          price: newPrice,
           updatedAt: now(),
-          log: [...i.log, logEntry(`Fiche d'enlèvement signée par ${pickup.signerName}`, 'system')],
+          log: [
+            ...i.log,
+            ...(priceChange ? [logEntry(priceChange, 'system')] : []),
+            logEntry(`Fiche d'enlèvement signée par ${pickup.signerName}`, 'system'),
+          ],
         }
         const needs = dataRef.current.settings.calendarEnabled && deadlineEventsNeedSync(next, dataRef.current.settings)
         putIntervention(needs ? markPending(next) : next)

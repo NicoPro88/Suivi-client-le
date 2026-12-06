@@ -4,6 +4,7 @@ import { useStore } from '../data/store'
 import { formatShortDay } from '../lib/dates'
 import { pickupPdf, workshopPdf } from '../lib/documents'
 import { pdfDate, pdfDateTime } from '../lib/pdfDates'
+import { priceLabel } from '../lib/price'
 import { elapsedLabel, LEVEL_LABELS, START_LABELS, THRESHOLD_NAMES, trackingInfo } from '../lib/tracking'
 import type { Client, Intervention } from '../lib/types'
 import { hasDevice } from './DeviceFields'
@@ -138,13 +139,35 @@ export function DeviceCard({ i }: { i: Intervention }) {
   )
 }
 
+/** Prix proposé au client, avec sa mention de TVA. */
+export function PriceCard({ i }: { i: Intervention }) {
+  const { settings } = useStore().data
+  const edit = `/interventions/${i.id}/modifier`
+  return (
+    <Section title="Prix proposé" action={i.price != null && <Link to={edit} className="text-sm font-semibold text-brand-700 dark:text-brand-300">Modifier</Link>}>
+      {i.price != null ? (
+        <Card>
+          <p className="text-xl font-bold">{priceLabel(i.price, settings.priceVat)}</p>
+        </Card>
+      ) : (
+        <Card className="flex items-center justify-between gap-3">
+          <p className="text-sm text-zinc-500">Aucun prix proposé au client.</p>
+          <LinkButton to={edit} size="sm" icon="plus">
+            Ajouter
+          </LinkButton>
+        </Card>
+      )}
+    </Section>
+  )
+}
+
 /** Fiches PDF du dossier : fiche atelier et fiche d'enlèvement signée. */
 export function DocumentsCard({ i, client }: { i: Intervention; client?: Client }) {
   const store = useStore()
   const [showPickup, setShowPickup] = useState(false)
   const signature = store.data.settings.signature?.trim()
   // La fiche atelier se régénère si le dossier, le client ou l'en-tête changent.
-  const version = `${i.updatedAt}-${client?.updatedAt ?? 0}-${JSON.stringify(store.data.settings.company)}`
+  const version = `${i.updatedAt}-${client?.updatedAt ?? 0}-${JSON.stringify(store.data.settings.company)}-${store.data.settings.priceVat}`
   return (
     <Section title="Fiches">
       <Card className="space-y-4">
