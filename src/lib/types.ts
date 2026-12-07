@@ -144,6 +144,8 @@ export interface Intervention {
   /** État de la synchronisation Google Agenda (absent = jamais demandé). */
   calendarSync?: SyncState | null
   device?: Device | null
+  /** Prix proposé au client, en euros : mémo pour l'artisan, imprimé sur aucune fiche. */
+  price?: number | null
   /** Date de dépôt ou de réception de l'appareil à l'atelier. */
   receivedAt?: number | null
   /** Premier RDV chez le client : figé une fois l'heure passée, même si le RDV est déplacé ensuite. */

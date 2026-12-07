@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { HashRouter, MemoryRouter, Route, Routes } from 'react-router'
 import { DEMO_MODE } from './config'
 import type { Backend } from './data/backend'
 import { localBackend } from './data/localBackend'
-import { StoreProvider, type UserInfo } from './data/store'
+import { StoreProvider, useStore, type UserInfo } from './data/store'
 import { Layout } from './components/Layout'
+import { PageTitle } from './components/ui'
 import { ClientFormPage } from './pages/ClientFormPage'
 import { ClientPage } from './pages/ClientPage'
 import { ClientsPage } from './pages/ClientsPage'
@@ -17,20 +18,29 @@ import { SettingsPage } from './pages/SettingsPage'
 import { TodayPage } from './pages/TodayPage'
 import logoMark from './assets/logo-mark.png'
 
+/**
+ * Les formulaires se remplissent avec les données au premier affichage : on attend qu'elles
+ * soient chargées. Sinon, après un rechargement de la page, le formulaire s'ouvrirait vide
+ * et « Enregistrer » effacerait la fiche (appareil, prix…).
+ */
+function WhenLoaded({ children }: { children: ReactNode }) {
+  return useStore().ready ? children : <PageTitle title="Chargement…" />
+}
+
 function AppRoutes({ onLogout }: { onLogout?: () => void }) {
   return (
     <Layout>
       <Routes>
         <Route path="/" element={<TodayPage />} />
         <Route path="/clients" element={<ClientsPage />} />
-        <Route path="/clients/nouveau" element={<ClientFormPage />} />
+        <Route path="/clients/nouveau" element={<WhenLoaded><ClientFormPage /></WhenLoaded>} />
         <Route path="/clients/:id" element={<ClientPage />} />
-        <Route path="/clients/:id/modifier" element={<ClientFormPage />} />
+        <Route path="/clients/:id/modifier" element={<WhenLoaded><ClientFormPage /></WhenLoaded>} />
         <Route path="/interventions" element={<InterventionsPage />} />
-        <Route path="/interventions/nouvelle" element={<InterventionFormPage />} />
+        <Route path="/interventions/nouvelle" element={<WhenLoaded><InterventionFormPage /></WhenLoaded>} />
         <Route path="/interventions/:id" element={<InterventionPage />} />
-        <Route path="/interventions/:id/modifier" element={<InterventionFormPage />} />
-        <Route path="/interventions/:id/enlevement" element={<PickupPage />} />
+        <Route path="/interventions/:id/modifier" element={<WhenLoaded><InterventionFormPage /></WhenLoaded>} />
+        <Route path="/interventions/:id/enlevement" element={<WhenLoaded><PickupPage /></WhenLoaded>} />
         <Route path="/reglages" element={<SettingsPage onLogout={onLogout} />} />
         <Route path="*" element={<TodayPage />} />
       </Routes>

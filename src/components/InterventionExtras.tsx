@@ -4,6 +4,7 @@ import { useStore } from '../data/store'
 import { formatShortDay } from '../lib/dates'
 import { pickupPdf, workshopPdf } from '../lib/documents'
 import { pdfDate, pdfDateTime } from '../lib/pdfDates'
+import { formatEuros } from '../lib/price'
 import { elapsedLabel, LEVEL_LABELS, START_LABELS, THRESHOLD_NAMES, trackingInfo } from '../lib/tracking'
 import type { Client, Intervention } from '../lib/types'
 import { hasDevice } from './DeviceFields'
@@ -134,6 +135,28 @@ export function DeviceCard({ i }: { i: Intervention }) {
           </div>
         ))}
       </Card>
+    </Section>
+  )
+}
+
+/** Prix proposé au client : mémo visible seulement dans l'appli. */
+export function PriceCard({ i }: { i: Intervention }) {
+  const edit = `/interventions/${i.id}/modifier`
+  return (
+    <Section title="Prix proposé" action={i.price != null && <Link to={edit} className="text-sm font-semibold text-brand-700 dark:text-brand-300">Modifier</Link>}>
+      {i.price != null ? (
+        <Card>
+          <p className="text-xl font-bold">{formatEuros(i.price)}</p>
+          <p className="mt-1 text-xs text-zinc-500">Mémo pour toi : n'apparaît sur aucune fiche.</p>
+        </Card>
+      ) : (
+        <Card className="flex items-center justify-between gap-3">
+          <p className="text-sm text-zinc-500">Aucun prix proposé au client.</p>
+          <LinkButton to={edit} size="sm" icon="plus">
+            Ajouter
+          </LinkButton>
+        </Card>
+      )}
     </Section>
   )
 }

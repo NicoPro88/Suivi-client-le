@@ -7,6 +7,7 @@ import { calendar, CalendarError } from '../lib/calendar'
 import { buildAppointmentEvent, buildDeadlineEvent, buildReminderEvent } from '../lib/calendarEvents'
 import { deadlineEventsNeedSync, levelLogText, trackingInfo, URGENCY_KEYS, URGENCY_RANK, wantedDeadlineEvents } from '../lib/tracking'
 import { preparePhoto } from '../lib/photos'
+import { priceLogText } from '../lib/price'
 import type { Backend } from './backend'
 
 export interface Toast {
@@ -362,6 +363,8 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
           updatedAt: now(),
         } as Intervention)
         if (!existing) i.log = [...(input.log ?? []), ...created]
+        const priceChange = priceLogText(existing?.price, i.price)
+        if (priceChange) i.log = [...i.log, logEntry(priceChange, 'system')]
         putIntervention(i)
         void syncIntervention(id)
         return id

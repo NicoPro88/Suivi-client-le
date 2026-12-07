@@ -8,7 +8,7 @@ import { fullName } from '../lib/text'
 import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
 import { UrgencyBadge } from '../components/UrgencyBadge'
-import { DeviceCard, DocumentsCard, TrackingCard } from '../components/InterventionExtras'
+import { DeviceCard, DocumentsCard, PriceCard, TrackingCard } from '../components/InterventionExtras'
 import { PhotosSection } from '../components/PhotosSection'
 import { trackingInfo } from '../lib/tracking'
 import { ActionTile, Button, Card, Chip, Input, LinkButton, PageTitle, Section, Textarea } from '../components/ui'
@@ -181,6 +181,8 @@ export function InterventionPage() {
           )}
         </Card>
       </Section>
+
+      <PriceCard i={i} />
 
       <DeviceCard i={i} />
 

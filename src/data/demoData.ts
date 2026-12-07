@@ -33,7 +33,7 @@ export function demoData(now = Date.now()): AppData {
   const interventions: Intervention[] = [
     {
       id: 'i1', ref: `${new Date(now).getFullYear()}-0001`, clientId: 'c1', type: 'Dépannage électrique', title: 'Disjoncteur qui saute dans la cuisine',
-      description: 'Saute dès que le four et le lave-vaisselle tournent.', status: 'rdv', appointment: { start: t(0, 14), durationMin: 60 },
+      description: 'Saute dès que le four et le lave-vaisselle tournent.', status: 'rdv', appointment: { start: t(0, 14), durationMin: 60 }, price: 95,
       calendarEventId: 'demo-1', calendarSync: 'ok', log: [log(t(-2, 10), 'Appel de la cliente, RDV pris.')], reminders: [], createdAt: t(-2, 10), updatedAt: t(-2, 10),
     },
     {
@@ -45,7 +45,7 @@ export function demoData(now = Date.now()): AppData {
       id: 'i3', ref: `${new Date(now).getFullYear()}-0003`, clientId: 'c3', type: "Réparation d'appareil", title: 'Lave-linge ne vidange plus',
       status: 'attente-pieces', appointment: { start: t(3, 9, 30), durationMin: 90 }, calendarEventId: 'demo-3', calendarSync: 'ok',
       firstVisitAt: t(-16, 10), receivedAt: t(-15, 9),
-      device: { type: 'Lave-linge', brand: 'Bosch', model: 'WAW28560FF/07', serial: 'FD 9802 401234' },
+      device: { type: 'Lave-linge', brand: 'Bosch', model: 'WAW28560FF/07', serial: 'FD 9802 401234' }, price: 149.9,
       log: [log(t(-3, 15), 'Pompe de vidange HS. Pièce commandée.')],
       reminders: [{ id: 'r2', at: t(0, 17), reason: 'Récupérer la pièce', done: false, calendarEventId: 'demo-r2' }], createdAt: t(-17, 8), updatedAt: t(-3, 15),
     },
@@ -57,7 +57,7 @@ export function demoData(now = Date.now()): AppData {
     {
       id: 'i5', ref: `${new Date(now).getFullYear()}-0005`, clientId: 'c1', type: 'Électroménager', title: 'Four qui ne chauffe plus',
       description: 'Résistance de voûte à vérifier.', status: 'en-cours', appointment: null, receivedAt: t(-35, 11),
-      device: { type: 'Four', brand: 'Electrolux', model: 'EOF5C50BX', serial: '94 9496 312 00' },
+      device: { type: 'Four', brand: 'Electrolux', model: 'EOF5C50BX', serial: '94 9496 312 00' }, price: 120,
       log: [log(t(-35, 11), 'Déposé à l’atelier par la cliente.')], reminders: [], createdAt: t(-36, 9), updatedAt: t(-20, 9),
     },
   ]
