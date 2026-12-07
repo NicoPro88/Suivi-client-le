@@ -81,8 +81,6 @@ export interface Pickup {
   client: { name: string; phone?: string; email?: string }
   company: CompanyInfo
   terms?: string
-  /** Prix proposé tel qu'imprimé sur la fiche (ex. « 120,00 € TTC ») ; absent si aucun prix n'est affiché. */
-  price?: string
   signerName: string
   /** Signature du client (image PNG en data URL). */
   signature: string
@@ -146,7 +144,7 @@ export interface Intervention {
   /** État de la synchronisation Google Agenda (absent = jamais demandé). */
   calendarSync?: SyncState | null
   device?: Device | null
-  /** Prix proposé au client, en euros (HT ou TTC selon les réglages). */
+  /** Prix proposé au client, en euros : mémo pour l'artisan, imprimé sur aucune fiche. */
   price?: number | null
   /** Date de dépôt ou de réception de l'appareil à l'atelier. */
   receivedAt?: number | null
@@ -172,9 +170,6 @@ export interface Status {
   open: boolean
 }
 
-/** Mention de TVA à côté des prix : TTC, HT ou TVA non applicable (auto-entrepreneur). */
-export type PriceVat = 'ttc' | 'ht' | 'none'
-
 export interface Settings {
   statuses: Status[]
   types: string[]
@@ -189,8 +184,6 @@ export interface Settings {
   company: CompanyInfo
   /** Texte libre en bas de la fiche d'enlèvement (conditions, frais de diagnostic…). */
   pickupTerms: string
-  /** Les prix proposés sont saisis TTC, HT ou sans TVA. */
-  priceVat: PriceVat
   tracking: TrackingSettings
 }
 

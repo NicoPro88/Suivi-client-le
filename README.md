@@ -40,10 +40,9 @@ sans réseau et synchronise tout dès que la connexion revient.
 
 | Fonction | Où |
 | --- | --- |
-| Prix proposé (facultatif), noté dans le journal à chaque changement | Intervention > Modifier, encadré « Prix proposé » |
-| Mention TTC, HT ou « TVA non applicable, art. 293 B du CGI » | Réglages > Prix proposés |
-| Prix imprimé sur la fiche atelier et sur la fiche d'enlèvement signée | Intervention > Fiches |
-| Colonne « Prix proposé » dans l'export Excel des interventions | Réglages |
+| Prix proposé (facultatif) : mémo pour soi, imprimé sur aucune fiche | Intervention > Modifier, encadré « Prix proposé » |
+| Chaque changement de prix noté dans le journal du dossier | Intervention > Suivi du chantier |
+| Colonne « Prix proposé (€) » dans l'export Excel des interventions | Réglages |
 
 Les photos sont compressées (300 à 500 Ko) et rangées dans Firestore (`photos` pour la vignette et
 la légende, `photoFiles` pour l'image en grand). La formule gratuite (1 Gio) en contient environ 2 000.

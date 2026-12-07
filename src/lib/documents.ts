@@ -23,7 +23,7 @@ export function appBase(): string {
 
 export async function workshopPdf(i: Intervention, c: Client | undefined, settings: Settings): Promise<File> {
   const [{ buildWorkshopSheet, workshopFileName }, logo] = await Promise.all([import('./pdf'), loadLogo()])
-  const doc = buildWorkshopSheet({ intervention: i, client: c, company: settings.company, priceVat: settings.priceVat, url: interventionUrl(i, appBase()) }, { logo })
+  const doc = buildWorkshopSheet({ intervention: i, client: c, company: settings.company, url: interventionUrl(i, appBase()) }, { logo })
   return new File([doc.output('blob')], workshopFileName(i, c), { type: 'application/pdf' })
 }
 

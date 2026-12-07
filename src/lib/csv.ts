@@ -1,6 +1,5 @@
 import type { AppData, Client, Intervention } from './types'
 import { formatDateTime } from './dates'
-import { vatShort } from './price'
 import { formatPhone, fullName } from './text'
 
 /** CSV au format Excel français : séparateur « ; », BOM UTF-8 pour les accents. */
@@ -35,7 +34,7 @@ export function interventionsCsv(data: AppData): string {
   const clients = new Map(data.clients.map((c) => [c.id, c]))
   const statuses = new Map(data.settings.statuses.map((s) => [s.id, s.label]))
   return toCsv(
-    ['Référence', 'Client', 'Type', 'Intitulé', 'Statut', 'RDV', 'Adresse du chantier', 'Description', `Prix proposé (${vatShort(data.settings.priceVat)})`, 'Appareil', 'Marque', 'Modèle', 'N° de série', "Reçu à l'atelier", 'Créée le'],
+    ['Référence', 'Client', 'Type', 'Intitulé', 'Statut', 'RDV', 'Adresse du chantier', 'Description', 'Prix proposé (€)', 'Appareil', 'Marque', 'Modèle', 'N° de série', "Reçu à l'atelier", 'Créée le'],
     data.interventions.map((i) => {
       const c = clients.get(i.clientId)
       return [

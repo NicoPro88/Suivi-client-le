@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { jsPDF } from 'jspdf'
-import { defaultSettings, withDefaults } from '../defaults'
+import { defaultSettings } from '../defaults'
 import { interventionsCsv } from '../csv'
 import { buildPickupSheet, buildWorkshopSheet } from '../pdf'
-import { parsePrice, priceInput, priceLabel, priceLogText, vatShort } from '../price'
+import { formatEuros, parsePrice, priceInput, priceLogText } from '../price'
 import type { Client, Intervention, Pickup } from '../types'
 
 const client: Client = {
@@ -33,7 +33,7 @@ const intervention = (over: Partial<Intervention> = {}): Intervention => ({
 
 const company = { name: 'Optic Macadré', address: '1 rue Test', phone: '0612121212', email: '', siret: '' }
 
-/** Tout le texte écrit dans le PDF (le symbole € y est codé 0x80, les espaces insécables 0xA0). */
+/** Tout le texte écrit dans le PDF (le symbole € y serait codé 0x80, les espaces insécables 0xA0). */
 const pdfContent = (doc: jsPDF) =>
   (doc as unknown as { internal: { pages: (string[] | null)[] } }).internal.pages
     .flat()
@@ -73,72 +73,50 @@ describe('prix proposé : saisie', () => {
 })
 
 describe('prix proposé : affichage', () => {
-  it('ajoute la mention de TVA choisie', () => {
-    expect(plain(priceLabel(120, 'ttc'))).toBe('120,00 € TTC')
-    expect(plain(priceLabel(1200.5, 'ht'))).toBe('1 200,50 € HT')
-    expect(plain(priceLabel(80, 'none'))).toBe('80,00 € (TVA non applicable, art. 293 B du CGI)')
-    expect(plain(priceLabel(80))).toBe('80,00 € TTC')
-    expect(vatShort('ht')).toBe('€ HT')
+  it('affiche le prix en euros', () => {
+    expect(plain(formatEuros(120))).toBe('120,00 €')
+    expect(plain(formatEuros(1200.5))).toBe('1 200,50 €')
   })
 
   it('note les changements dans le journal', () => {
-    expect(priceLogText(undefined, null, 'ttc')).toBeNull()
-    expect(priceLogText(120, 120, 'ttc')).toBeNull()
-    expect(plain(priceLogText(undefined, 120, 'ttc')!)).toBe('Prix proposé : 120,00 € TTC')
-    expect(plain(priceLogText(120, 150, 'ht')!)).toBe('Prix proposé : 150,00 € HT')
-    expect(priceLogText(120, null, 'ttc')).toBe('Prix proposé retiré')
-  })
-
-  it('les anciens réglages passent en TTC', () => {
-    expect(withDefaults({ signature: 'Nicolas' }).priceVat).toBe('ttc')
-    expect(withDefaults({ priceVat: 'none' }).priceVat).toBe('none')
+    expect(priceLogText(undefined, null)).toBeNull()
+    expect(priceLogText(120, 120)).toBeNull()
+    expect(plain(priceLogText(undefined, 120)!)).toBe('Prix proposé : 120,00 €')
+    expect(plain(priceLogText(120, 150)!)).toBe('Prix proposé : 150,00 €')
+    expect(priceLogText(120, null)).toBe('Prix proposé retiré')
   })
 })
 
-describe('prix proposé : fiches PDF', () => {
-  it('fiche atelier : le prix figure avec sa mention', () => {
-    const t = pdfContent(buildWorkshopSheet({ intervention: intervention({ price: 149.9 }), client, company, priceVat: 'ttc', url: 'https://app.test/' }))
-    expect(t).toContain('(Prix proposé au client)')
-    expect(t).toContain('(149,90 € TTC)')
-    const ht = pdfContent(buildWorkshopSheet({ intervention: intervention({ price: 1200 }), client, company, priceVat: 'ht', url: 'https://app.test/' }))
-    expect(ht).toContain('(1 200,00 € HT)')
+describe('prix proposé : mémo, absent des fiches PDF', () => {
+  it('fiche atelier : le prix n’est pas imprimé', () => {
+    const t = pdfContent(buildWorkshopSheet({ intervention: intervention({ price: 149.9 }), client, company, url: 'https://app.test/' }))
+    expect(t).toContain('(Lave-linge ne vidange plus)')
+    expect(t).not.toContain('Prix')
+    expect(t).not.toContain('149,90')
   })
 
-  it('fiche atelier : rien sans prix', () => {
-    const t = pdfContent(buildWorkshopSheet({ intervention: intervention(), client, company, url: 'https://app.test/' }))
-    expect(t).not.toContain('Prix proposé')
-  })
-
-  const pickup = (over: Partial<Pickup> = {}): Pickup => ({
-    at: new Date(2026, 10, 20, 14).getTime(),
-    address: '12 rue des Lilas 88000 Épinal',
-    device: { type: 'Lave-linge' },
-    client: { name: 'Martine LEFÈVRE' },
-    company,
-    signerName: 'Martine LEFÈVRE',
-    signature: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-    signedAt: new Date(2026, 10, 20, 14).getTime(),
-    ...over,
-  })
-
-  it('fiche d’enlèvement : le prix recopié à la signature est imprimé tel quel', () => {
-    const t = pdfContent(buildPickupSheet({ intervention: intervention(), pickup: pickup({ price: priceLabel(95, 'ttc') }) }))
-    expect(t).toContain('(Prix proposé)')
-    expect(t).toContain('(95,00 € TTC)')
-  })
-
-  it('fiche d’enlèvement : rien sans prix (anciennes fiches comprises)', () => {
-    const t = pdfContent(buildPickupSheet({ intervention: intervention(), pickup: pickup() }))
-    expect(t).not.toContain('Prix proposé')
+  it('fiche d’enlèvement : le prix n’est pas imprimé', () => {
+    const pickup: Pickup = {
+      at: new Date(2026, 10, 20, 14).getTime(),
+      address: '12 rue des Lilas 88000 Épinal',
+      device: { type: 'Lave-linge' },
+      client: { name: 'Martine LEFÈVRE' },
+      company,
+      signerName: 'Martine LEFÈVRE',
+      signature: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      signedAt: new Date(2026, 10, 20, 14).getTime(),
+    }
+    const t = pdfContent(buildPickupSheet({ intervention: intervention({ price: 149.9 }), pickup }))
+    expect(t).not.toContain('Prix')
+    expect(t).not.toContain('149,90')
   })
 })
 
 describe('prix proposé : export Excel', () => {
   it('ajoute une colonne avec un nombre lisible par Excel', () => {
-    const settings = { ...defaultSettings(), priceVat: 'ht' as const }
-    const csv = interventionsCsv({ clients: [client], interventions: [intervention({ price: 1200.5 }), intervention({ id: 'i2', ref: '2026-0002' })], settings })
-    const [head, first, second] = csv.replace('﻿', '').split('\r\n').map((l) => l.split(';'))
-    const col = head.indexOf('Prix proposé (€ HT)')
+    const csv = interventionsCsv({ clients: [client], interventions: [intervention({ price: 1200.5 }), intervention({ id: 'i2', ref: '2026-0002' })], settings: defaultSettings() })
+    const [head, first, second] = csv.replace('\uFEFF', '').split('\r\n').map((l) => l.split(';'))
+    const col = head.indexOf('Prix proposé (€)')
     expect(col).toBeGreaterThan(0)
     expect(first[col]).toBe('1200,50')
     expect(second[col]).toBe('')

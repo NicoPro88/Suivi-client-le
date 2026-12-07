@@ -4,7 +4,7 @@ import { useStore } from '../data/store'
 import { DURATION_OPTIONS } from '../lib/defaults'
 import { addDays, atHour, fromLocalInput, startOfDay, toLocalInput } from '../lib/dates'
 import { createSearchIndex } from '../lib/search'
-import { parsePrice, priceInput, vatShort } from '../lib/price'
+import { parsePrice, priceInput } from '../lib/price'
 import { fullName } from '../lib/text'
 import type { Address, Device } from '../lib/types'
 import { AddressInput } from '../components/AddressInput'
@@ -157,7 +157,7 @@ export function InterventionFormPage() {
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Symptômes, matériel, accès…" />
         </Field>
 
-        <Field label="Prix proposé au client (facultatif)" hint="Le montant annoncé au client. Il figure sur la fiche atelier et la fiche d'enlèvement.">
+        <Field label="Prix proposé au client (facultatif)" hint="Mémo pour toi : il reste dans l'appli et n'apparaît sur aucune fiche.">
           <div className="flex items-center gap-2">
             <Input
               value={price}
@@ -167,7 +167,7 @@ export function InterventionFormPage() {
               placeholder="Ex. : 120 ou 85,50"
               className="max-w-40 text-right"
             />
-            <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">{vatShort(settings.priceVat)}</span>
+            <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">€</span>
           </div>
         </Field>
 

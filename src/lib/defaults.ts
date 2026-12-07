@@ -109,7 +109,6 @@ export function defaultSettings(): Settings {
     signature: '',
     company: defaultCompany(),
     pickupTerms: '',
-    priceVat: 'ttc',
     tracking: defaultTracking(),
   }
 }
@@ -125,7 +124,6 @@ export function withDefaults(partial: Partial<Settings> | undefined | null): Set
     types: partial.types?.length ? partial.types : base.types,
     company: { ...base.company, ...partial.company },
     pickupTerms: partial.pickupTerms ?? base.pickupTerms,
-    priceVat: partial.priceVat ?? base.priceVat,
     tracking: {
       ...base.tracking,
       ...partial.tracking,

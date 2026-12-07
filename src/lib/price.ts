@@ -1,29 +1,13 @@
-import type { PriceVat } from './types'
-
-/** Choix proposés dans les réglages. */
-export const PRICE_VAT_OPTIONS: { id: PriceVat; label: string; hint: string }[] = [
-  { id: 'ttc', label: 'TTC', hint: 'Le prix que le client paie, TVA comprise.' },
-  { id: 'ht', label: 'HT', hint: 'Prix hors taxes : la TVA s’ajoute.' },
-  { id: 'none', label: 'TVA non applicable', hint: 'Auto-entrepreneur sans TVA (art. 293 B du CGI).' },
-]
+/**
+ * Prix proposé au client : un mémo pour l'artisan, visible seulement dans l'appli
+ * (il n'est imprimé sur aucune fiche).
+ */
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 
 /** 1200.5 → « 1 200,50 € ». */
 export function formatEuros(amount: number): string {
   return euros.format(amount)
-}
-
-/** Prix avec sa mention de TVA : « 120,00 € TTC », « 120,00 € HT », « 120,00 € (TVA non applicable, art. 293 B du CGI) ». */
-export function priceLabel(amount: number, vat: PriceVat = 'ttc'): string {
-  if (vat === 'ht') return `${formatEuros(amount)} HT`
-  if (vat === 'none') return `${formatEuros(amount)} (TVA non applicable, art. 293 B du CGI)`
-  return `${formatEuros(amount)} TTC`
-}
-
-/** Mention courte affichée à côté du champ de saisie. */
-export function vatShort(vat: PriceVat = 'ttc'): string {
-  return vat === 'ht' ? '€ HT' : vat === 'none' ? '€ (sans TVA)' : '€ TTC'
 }
 
 /**
@@ -46,8 +30,8 @@ export function priceInput(amount: number | null | undefined): string {
 }
 
 /** Ligne du journal quand le prix proposé change (null s'il ne change pas). */
-export function priceLogText(before: number | null | undefined, after: number | null | undefined, vat: PriceVat): string | null {
+export function priceLogText(before: number | null | undefined, after: number | null | undefined): string | null {
   if ((before ?? null) === (after ?? null)) return null
   if (after == null) return 'Prix proposé retiré'
-  return `Prix proposé : ${priceLabel(after, vat)}`
+  return `Prix proposé : ${formatEuros(after)}`
 }

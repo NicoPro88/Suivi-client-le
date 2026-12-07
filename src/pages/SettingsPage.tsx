@@ -5,13 +5,12 @@ import { resetDemo } from '../data/localBackend'
 import { calendar } from '../lib/calendar'
 import { clientsCsv, download, interventionsCsv } from '../lib/csv'
 import { DURATION_OPTIONS } from '../lib/defaults'
-import { PRICE_VAT_OPTIONS } from '../lib/price'
 import { uid } from '../lib/text'
 import type { Settings, Status, Threshold, TrackingSettings, UrgencyKey } from '../lib/types'
 import { THRESHOLD_NAMES, URGENCY_KEYS, validateThresholds } from '../lib/tracking'
 import { Icon } from '../components/Icon'
 import { STATUS_COLORS, StatusBadge } from '../components/StatusBadge'
-import { Button, Card, Chip, Field, Input, PageTitle, Section, Select, Textarea } from '../components/ui'
+import { Button, Card, Field, Input, PageTitle, Section, Select, Textarea } from '../components/ui'
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>
@@ -337,22 +336,6 @@ export function SettingsPage({ onLogout }: { onLogout?: () => void }) {
             <Input inputMode="numeric" value={draft.company.siret} onChange={(e) => setDraft({ ...draft, company: { ...draft.company, siret: e.target.value } })} />
           </Field>
           <p className="text-xs text-zinc-500">Ton logo est ajouté automatiquement en haut des fiches.</p>
-        </Card>
-      </Section>
-
-      <Section title="Prix proposés">
-        <Card className="space-y-2">
-          <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Les prix que tu tapes sont :</p>
-          <div className="flex flex-wrap gap-2">
-            {PRICE_VAT_OPTIONS.map((o) => (
-              <Chip key={o.id} active={draft.priceVat === o.id} onClick={() => setDraft({ ...draft, priceVat: o.id })}>
-                {o.label}
-              </Chip>
-            ))}
-          </div>
-          <p className="text-xs text-zinc-500">
-            {PRICE_VAT_OPTIONS.find((o) => o.id === draft.priceVat)?.hint} La mention s'affiche à côté du prix dans l'appli et sur les fiches. Les fiches déjà signées ne changent pas.
-          </p>
         </Card>
       </Section>
 

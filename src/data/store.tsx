@@ -52,8 +52,7 @@ interface Store {
   setReminderDone(id: string, reminderId: string, done: boolean): void
   deleteReminder(id: string, reminderId: string): Promise<void>
   markReceived(id: string, at?: number): void
-  /** Enregistre la fiche signée ; un prix saisi sur la fiche devient aussi le prix proposé du dossier. */
-  savePickup(id: string, pickup: Pickup, price?: number | null): void
+  savePickup(id: string, pickup: Pickup): void
   watchPhotos(interventionId: string, onData: (photos: PhotoMeta[]) => void): () => void
   /** Prépare et enregistre les photos ; renvoie les identifiants créés. */
   addPhotos(interventionId: string, files: File[]): Promise<string[]>
@@ -364,7 +363,7 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
           updatedAt: now(),
         } as Intervention)
         if (!existing) i.log = [...(input.log ?? []), ...created]
-        const priceChange = priceLogText(existing?.price, i.price, dataRef.current.settings.priceVat)
+        const priceChange = priceLogText(existing?.price, i.price)
         if (priceChange) i.log = [...i.log, logEntry(priceChange, 'system')]
         putIntervention(i)
         void syncIntervention(id)
@@ -458,23 +457,16 @@ export function StoreProvider({ backend, user, children }: { backend: Backend; u
         if (needs) void syncIntervention(id)
       },
 
-      savePickup(id, pickup, price) {
+      savePickup(id, pickup) {
         const i = findIntervention(id)
         if (!i) return
         const device: Device = { ...i.device, ...pickup.device }
-        const newPrice = price ?? i.price ?? null
-        const priceChange = priceLogText(i.price, newPrice, dataRef.current.settings.priceVat)
         const next: Intervention = {
           ...i,
           pickup,
           device,
-          price: newPrice,
           updatedAt: now(),
-          log: [
-            ...i.log,
-            ...(priceChange ? [logEntry(priceChange, 'system')] : []),
-            logEntry(`Fiche d'enlèvement signée par ${pickup.signerName}`, 'system'),
-          ],
+          log: [...i.log, logEntry(`Fiche d'enlèvement signée par ${pickup.signerName}`, 'system')],
         }
         const needs = dataRef.current.settings.calendarEnabled && deadlineEventsNeedSync(next, dataRef.current.settings)
         putIntervention(needs ? markPending(next) : next)
